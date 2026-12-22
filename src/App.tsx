@@ -4,7 +4,9 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { modules, getModule } from "@/modules/registry";
 import { cn } from "@/lib/utils";
 import { getPersistError } from "@/lib/db";
-import { getSyncFailures, hasEverSyncedTable, runSync, syncDiagnostics, syncEnabled } from "@/lib/sync";
+import { SYNC_TABLE_COUNT, getSyncFailures, hasEverSyncedTable, runSync, syncDiagnostics, syncEnabled } from "@/lib/sync";
+import { SUPABASE_DASHBOARD_URL, assessSync, type SyncVerdict } from "@/lib/syncDiagnosis";
+import { openLink } from "@/lib/openLink";
 
 /** 从 URL hash 解析当前页（#/todo → "todo"），非法/空则回仪表盘。
  *  用 hash 路由：GitHub Pages 无需服务端配置，Tauri 单页也通用，刷新停在原页。
@@ -49,8 +51,8 @@ export default function App() {
   const [booting, setBooting] = useState(true); // 首次同步完成前不渲染模块，避免空库重复播种
   const [firstRun] = useState(() => syncEnabled() && !hasEverSyncedTable("plan_items"));
   const [syncTick, setSyncTick] = useState(0); // 拉到新数据后 +1，用作 key 强制刷新视图
-  // 同步失败的表（云端缺列/表没建时必须看得见，见 sync.ts syncFailures 注释）
-  const [syncFails, setSyncFails] = useState<{ table: string; message: string }[]>([]);
+  // 同步失败的**诊断结论**（不再是原始的失败列表）：是什么问题、她该做什么。见 syncDiagnosis.ts
+  const [verdict, setVerdict] = useState<SyncVerdict | null>(null);
   // 本地库写不进去（配额满/隐私模式）——比同步失败更严重：这台设备上也没留下
   const [persistErr, setPersistErr] = useState<string | null>(null);
   /**
@@ -75,10 +77,20 @@ export default function App() {
     const bump = (changed: boolean) => {
       if (alive && changed) setSyncTick((t) => t + 1);
     };
+    // 诊断要发探测请求、是异步的：只认最后发起的那一次，免得慢的旧结论盖掉新的
+    let assessSeq = 0;
+    const assess = () => {
+      const seq = ++assessSeq;
+      void assessSync(getSyncFailures(), SYNC_TABLE_COUNT)
+        .then((v) => {
+          if (alive && seq === assessSeq) setVerdict(v);
+        })
+        .catch(() => {});
+    };
     const initial = runSync().then((c) => {
       bump(c);
       if (alive) {
-        setSyncFails(getSyncFailures());
+        assess();
         setPersistErr(getPersistError());
       }
     });
@@ -88,7 +100,7 @@ export default function App() {
     });
 
     const readFails = () => {
-      setSyncFails(getSyncFailures());
+      assess();
       setPersistErr(getPersistError());
       // 诊断是异步查本地行数的，失败就当没有（它只是辅助信息，不能反过来拖累同步）
       void syncDiagnostics().then(setDiag).catch(() => {});
@@ -228,15 +240,29 @@ export default function App() {
             </div>
           </details>
         )}
-        {syncFails.length > 0 && (
-          <div className="flex flex-wrap items-baseline gap-x-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-            <span>⚠️ 有 {syncFails.length} 张表没能同步到云端（改动目前只在这台设备上）：</span>
-            {syncFails.map((f) => (
-              <span key={f.table} className="ml-2 font-medium">{f.table}</span>
-            ))}
-            <span className="ml-2 text-xs text-amber-700">
-              {syncFails[0].message.includes("column") ? "云端缺字段——把 Claude 给的那句 alter table 在 Supabase 里跑一下" : syncFails[0].message}
-            </span>
+        {/* 同步自诊断（2026-12-22）：不再只报「N 张表没同步」+ 原始报错，而是直接说
+            **是什么问题、她该做什么**。info＝不用管（断网/网络抖），warn＝要她动手。
+            ⚠️ 结论和动作分两行写、不省略：这条横幅的全部意义就是让她不用来问「怎么跑」。 */}
+        {verdict && (
+          <div
+            className={cn(
+              "border-b px-4 py-2 text-sm",
+              verdict.level === "warn" ? "border-amber-300 bg-amber-50 text-amber-900" : "bg-muted/40 text-muted-foreground",
+            )}
+          >
+            <p className="font-medium">
+              {verdict.level === "warn" ? "⚠️ " : ""}
+              {verdict.title}
+            </p>
+            <p className="mt-0.5">
+              {verdict.action}
+              {verdict.dashboard && (
+                <button onClick={() => void openLink(SUPABASE_DASHBOARD_URL)} className="ml-2 underline underline-offset-2">
+                  打开 Supabase 控制台
+                </button>
+              )}
+            </p>
+            {verdict.level === "warn" && <p className="mt-0.5 break-all text-xs opacity-70">原始报错：{verdict.raw}</p>}
           </div>
         )}
         {active ? <active.Page /> : <DashboardShell onOpenModule={setView} />}

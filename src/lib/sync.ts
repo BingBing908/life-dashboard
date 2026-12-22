@@ -138,6 +138,9 @@ async function syncTable(
  */
 const syncFailures = new Map<string, string>();
 
+/** 一共同步几张表。诊断要靠它分「挂一两张」和「全挂」（见 syncDiagnosis.ts） */
+export const SYNC_TABLE_COUNT = TABLES.length;
+
 export function getSyncFailures(): { table: string; message: string }[] {
   return [...syncFailures].map(([table, message]) => ({ table, message }));
 }
