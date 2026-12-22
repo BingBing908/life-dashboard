@@ -35,6 +35,7 @@ import {
 import { ReviewQuiz } from "./ReviewQuiz";
 import { WordReview } from "./WordReview";
 import { ReviewTrack } from "./ReviewTrack";
+import { listAnswers, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
 import {
   REVIEW_GAPS,
@@ -1960,15 +1961,113 @@ function ReviewBoard({
   );
 }
 
+/**
+ * 答案集里的一张卡（2026-12-22）：收起时只露「分数 + 一句话心法」，点开才是整份批改。
+ *
+ * **为什么默认只给心法**：这一页是面试前拿来快速扫的，27 份批改全文加起来四万字，
+ * 全摊开等于没有索引。心法是每份批改里我已经替她压好的那一句，扫心法、看到眼生的再点开。
+ *
+ * ⚠️ 顶层组件（不嵌在 AnswerBook 里）——同全站那条规矩，嵌套定义会在父组件重渲染时被卸载重挂。
+ * ⚠️ 标题行是一整个 <button>，所以心法和批改正文**必须在它外面**：RichText 会把 [[术语]]
+ *   渲染成 <button>，套进去就是 button 里嵌 button。
+ */
+function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle: () => void }) {
+  const [term, setTerm] = useState<string | null>(null);
+  const cfg = BOARDS.find((b) => b.key === a.entry.board);
+  const pal = cfg?.c ?? BLUE_MAIN;
+  return (
+    <div className={CARD}>
+      {/* 同 EntryDoc 标题行：窄屏必须能折，标题给 min-w 兜底，别写裸的 min-w-0 flex-1 */}
+      <button onClick={onToggle} className="flex w-full flex-wrap items-center gap-2 text-left">
+        {open ? <ChevronDown className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-xs" style={{ background: pal.accent + "22", color: pal.sub }}>
+          {cfg?.name ?? a.entry.board}
+          {a.entry.kind ? ` · ${a.entry.kind}` : ""}
+        </span>
+        <span className={cn(READ_TITLE, "min-w-[7rem] flex-1")}>{a.entry.title ?? "（无标题）"}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {a.entry.entry_date}
+          {a.grade && (
+            <span className="rounded-full border px-2 py-0.5 text-sm font-semibold" style={{ borderColor: pal.accent, color: pal.text }}>
+              {a.grade}
+            </span>
+          )}
+        </span>
+      </button>
+      {!open && a.maxim && (
+        <p className={cn("mt-2 whitespace-pre-wrap text-foreground/90", READ_BODY)}>
+          <RichText text={a.maxim} accent={pal.accent} term={term} setTerm={setTerm} />
+        </p>
+      )}
+      {open && (
+        <div className="mt-3 rounded-lg border-l-4 p-3" style={{ borderColor: pal.accent, background: pal.accent + "0e" }}>
+          <p className={cn("whitespace-pre-wrap text-foreground/90", READ_BODY)}>
+            <RichText text={a.homework} accent={pal.accent} term={term} setTerm={setTerm} />
+          </p>
+        </div>
+      )}
+      {term && a.glossary[term] && (
+        <div className={cn("mt-2 rounded-md border p-2.5", READ_BODY)} style={{ borderColor: pal.accent + "55", background: pal.accent + "0e" }}>
+          <p className="mb-1 font-medium" style={{ color: pal.accent }}>{term}</p>
+          <p className="whitespace-pre-wrap text-foreground/85">{a.glossary[term]}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 答案集（`#/study-log/answers[/<板块>]`）：所有被批改过的作业，新的在前，可按板块筛。
+ * 数据全部来自 `answers.ts` 的 `listAnswers`（只读各条目的 meta.homework，不复制）。
+ *
+ * ⚠️ 筛选是「换页」级别的状态 ⇒ 进 hash 子路径（铁律 3），由 Page 传进来；
+ *   「展开了哪一张」只是页内手风琴，留在组件 state 里。
+ */
+function AnswerBook({ entries, filter, onFilter }: { entries: Entry[]; filter: string | null; onFilter: (b: string | null) => void }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const answers = listAnswers(entries);
+  if (answers.length === 0) {
+    return <p className="text-sm text-muted-foreground">还没有批改过的作业。做完一道题把答案发给 Claude，批改写回来之后会出现在这里。</p>;
+  }
+  // 只列出「真有批改」的板块；URL 里带了个没有批改的板块就当没筛
+  const boards = BOARDS.filter((b) => answers.some((a) => a.entry.board === b.key));
+  const active = filter && boards.some((b) => b.key === filter) ? filter : null;
+  const shown = active ? answers.filter((a) => a.entry.board === active) : answers;
+  const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
+  const on = { background: BLUE_MAIN.bg, borderColor: BLUE_MAIN.accent, color: BLUE_MAIN.text };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={() => onFilter(null)} className={chip} style={active === null ? on : undefined}>
+          全部 {answers.length}
+        </button>
+        {boards.map((b) => (
+          <button key={b.key} onClick={() => onFilter(b.key)} className={chip} style={active === b.key ? on : undefined}>
+            {b.name} {answers.filter((a) => a.entry.board === b.key).length}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">每张卡先给那份批改的一句话心法，点标题看完整批改。</p>
+      {shown.map((a) => (
+        <AnswerCard key={a.entry.id} a={a} open={openId === a.entry.id} onToggle={() => setOpenId(openId === a.entry.id ? null : a.entry.id)} />
+      ))}
+    </div>
+  );
+}
+
 /** 合法板块 key（含不进 BOARDS 的复习） */
 const BOARD_KEYS: string[] = [...BOARDS.map((b) => b.key), "review"];
 
 function Page() {
   const [all, setAll] = useState<Entry[]>([]);
+  // 答案集是带着子路径直接进来的页：库没读完前不能把「空」当成「没有批改」渲染出去
+  const [loaded, setLoaded] = useState(false);
   // 位置全进 URL：#/study-log/<板块>，书籍再多一段 #/study-log/book/<书id>
   // ——板块和「翻开的那本书」刷新都不丢（她原话：老是一刷新就回外面了）
   const [sub, nav] = useSubPath("study-log");
   const board = BOARD_KEYS.includes(sub[0]) ? (sub[0] as Board) : null;
+  // 答案集不是板块（不进 BOARD_KEYS / Board 类型），单独一个子路径：#/study-log/answers[/<板块>]
+  const isAnswers = sub[0] === "answers";
 
   const setBoard = useCallback(
     (b: Board | null) => nav(b ? [b] : []),
@@ -1976,7 +2075,10 @@ function Page() {
   );
 
   const reload = useCallback(() => {
-    listAllEntries().then(setAll);
+    listAllEntries().then((a) => {
+      setAll(a);
+      setLoaded(true);
+    });
   }, []);
   useEffect(() => {
     reload();
@@ -1988,6 +2090,8 @@ function Page() {
   const reviewCount = dueEntries(all, rvToday).length;
   // 单词是另一条队列（进度存在精读条目的 meta.wordSrs 里），按钮上分开显示
   const wordDue = dueWords(all, rvToday).length;
+  // 答案集入口上的数字：被批改过的条目数（单一来源 listAnswers，别在这儿另数一遍）
+  const answerCount = listAnswers(all).length;
 
   async function addLearning(kind: string, title: string, body: string) {
     const e = await createEntry({ board: board!, kind, entry_date: todayStr(), title, body });
@@ -2039,14 +2143,15 @@ function Page() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {/* 返回顶层只调 setBoard(null)：nav([]) 一次把板块和书 id 一起清掉。
             别再补 setOpenBookId(null)，那会 nav(["book"]) 反而跳进书籍板块。 */}
-        {board && (
+        {(board || isAnswers) && (
           <button onClick={() => setBoard(null)} className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" /> 日日学
           </button>
         )}
-        <h1 className="shrink-0 text-2xl font-semibold" style={{ color: cfg?.c.text }}>
-          {cfg ? cfg.name : "日日学"}
+        <h1 className="shrink-0 text-2xl font-semibold" style={{ color: isAnswers ? BLUE_MAIN.text : cfg?.c.text }}>
+          {isAnswers ? "答案集" : cfg ? cfg.name : "日日学"}
         </h1>
+        {isAnswers && <span className="hidden text-sm text-muted-foreground sm:inline">批改过的作业都在这里，面试前翻这一页</span>}
         {/* hint 是一次性的说明，手机上让位给标题和进度环 */}
         {cfg && <span className="hidden text-sm text-muted-foreground sm:inline">{cfg.hint}</span>}
         {board && board !== "review" && cfg && (
@@ -2065,10 +2170,21 @@ function Page() {
             </span>
           </span>
         )}
-        {!board && (
+        {!board && !isAnswers && (
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+          {answerCount > 0 && (
+            <button
+              onClick={() => nav(["answers"])}
+              className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
+              style={{ borderColor: BLUE_MAIN.accent, color: BLUE_MAIN.text, background: BLUE_MAIN.bg }}
+              title="所有被批改过的作业：分数 + 一句话心法，点开看完整批改"
+            >
+              <PenLine className="size-4" /> 答案集 ({answerCount})
+            </button>
+          )}
           <button
             onClick={() => setBoard("review")}
-            className="ml-auto flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
+            className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
             style={{ borderColor: REVIEW_CFG.c.accent, color: REVIEW_CFG.c.text, background: REVIEW_CFG.c.bg }}
             title="按 1/3/7/15/30 天间隔复习：古诗 / 英语精读 / 英语谚语 / 成语 / 单词"
           >
@@ -2079,10 +2195,18 @@ function Page() {
                   .join(" · ")})`
               : ""}
           </button>
+          </span>
         )}
       </div>
 
-      {!board && <Landing entries={all} onOpen={setBoard} />}
+      {!board && !isAnswers && <Landing entries={all} onOpen={setBoard} />}
+
+      {isAnswers &&
+        (loaded ? (
+          <AnswerBook entries={all} filter={sub[1] ?? null} onFilter={(b) => nav(b ? ["answers", b] : ["answers"])} />
+        ) : (
+          <p className="text-sm text-muted-foreground">加载中…</p>
+        ))}
 
       {board === "review" && (
         <ReviewBoard
