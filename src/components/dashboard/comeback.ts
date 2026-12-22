@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { daysBetween, toDateStr } from "@/lib/dates";
+import { addDays, daysBetween, toDateStr } from "@/lib/dates";
 import type { Entry } from "@/modules/study-log/data";
 import { reviewQueue } from "@/modules/study-log/review";
 import { QUADRANTS, type Todo } from "@/modules/todo/data";
@@ -63,28 +63,52 @@ function studyDates(e: Entry): string[] {
   return out.filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).map((d) => d.slice(0, 10));
 }
 
+/** 一张表最后留痕的本地日期：`before`＝今天之前，`upto`＝截至今天（含今天） */
+export interface Touch {
+  before: string | null;
+  upto: string | null;
+}
+
+/**
+ * 各张「她动过」的表最后留痕是哪天。回来模式用 `before`，收起休眠模块（dormant.ts）用 `upto`——
+ * **两处共用这一次查询，别各查各的**。
+ *
+ * ⚠️ 上界卡在「明天 0 点」：云端有一批 `updated_at=2027-01-01` 的旧墓碑行，不卡的话 MAX 永远是 2027。
+ */
+export async function tableTouches(today: string): Promise<Record<string, Touch>> {
+  // 本地今天/明天 0 点对应的 UTC 时刻；库里的时间戳都是 toISOString() 的 Z 结尾格式，字符串可比
+  const startIso = new Date(`${today}T00:00:00`).toISOString();
+  const endIso = new Date(`${addDays(today, 1)}T00:00:00`).toISOString();
+  const out: Record<string, Touch> = {};
+  const db = await getDb();
+  for (const t of ACTIVITY_TABLES) {
+    try {
+      const r = await db.select<{ a: string | null; b: string | null }[]>(
+        `SELECT MAX(CASE WHEN updated_at < $1 THEN updated_at END) AS a, MAX(updated_at) AS b
+         FROM ${t} WHERE deleted_at IS NULL AND updated_at < $2`,
+        [startIso, endIso],
+      );
+      out[t] = { before: localDate(r[0]?.a), upto: localDate(r[0]?.b) };
+    } catch {
+      // 某张表读不了（老库缺表）就当它没有痕迹，别让整个总览跟着挂
+    }
+  }
+  return out;
+}
+
 /**
  * **今天之前**她最后一次留下痕迹是哪天；从没用过返回 null。
  *
  * ⚠️ 刻意只看今天之前：今天做了第一件事之后，这个值不变 ⇒ 回来模式**整天都在**，
  * 不会点完一件事刷新一下三件事就没了。明天再开，它变成今天 ⇒ 自动回到平常的总览。
  */
-export async function lastActiveBefore(today: string, entries: Entry[], todos: Todo[]): Promise<string | null> {
-  const dates: (string | null)[] = [];
-  // 本地今天 0 点对应的 UTC 时刻；库里的时间戳都是 toISOString() 的 Z 结尾格式，字符串可比
-  const startIso = new Date(`${today}T00:00:00`).toISOString();
-  const db = await getDb();
-  for (const t of ACTIVITY_TABLES) {
-    try {
-      const r = await db.select<{ t: string | null }[]>(
-        `SELECT MAX(updated_at) AS t FROM ${t} WHERE deleted_at IS NULL AND updated_at < $1`,
-        [startIso],
-      );
-      dates.push(localDate(r[0]?.t));
-    } catch {
-      // 某张表读不了（老库缺表）就当它没有痕迹，别让整个总览跟着挂
-    }
-  }
+export function lastActiveBefore(
+  today: string,
+  entries: Entry[],
+  todos: Todo[],
+  touches: Record<string, Touch>,
+): string | null {
+  const dates: (string | null)[] = Object.values(touches).map((t) => t.before);
   for (const t of todos) {
     dates.push(localDate(t.done_at));
     // 同步型待办（source 非空）是代码建的，不算她动过

@@ -27,7 +27,8 @@ import { dayCalories, getCalTarget, getMeals, getWeightLog, setWeightEntry, type
 import { getCheckins, habitOnDay, listHabits } from "@/modules/habit-checkin/data";
 import { listAllEntries } from "@/modules/study-log/data";
 import { entryDone } from "@/modules/study-log";
-import { buildComeback, isAway, lastActiveBefore, type ComebackRow } from "./comeback";
+import { buildComeback, isAway, lastActiveBefore, tableTouches, type ComebackRow, type Touch } from "./comeback";
+import { DORMANT_DAYS, DORMANT_LABEL, dormantKeys, type DormantKey } from "./dormant";
 
 interface Props {
   onOpenModule: (id: string) => void;
@@ -45,6 +46,8 @@ interface Stats {
   planLines: LineCell[];
   /** 回来模式的三件事；不在回来模式＝null（见 comeback.ts） */
   comeback: ComebackRow[] | null;
+  /** 30 天以上没用、从总览收起的那几块（见 dormant.ts） */
+  dormant: DormantKey[];
 }
 
 const DAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
@@ -57,6 +60,17 @@ const WEIGHT_GOAL = 58; // 12/27 减重验收目标（kg）
  *  ⚠️ 只用来决定数据读完之前画哪种骨架，免得先闪一下完整总览再换成三件事；
  *  **结论本身每次都从数据重算**（见 comeback.ts），这个 key 丢了、错了都不影响对错。 */
 const COMEBACK_HINT_KEY = "pwt-comeback-day";
+/** 同上，「上次算出来哪几块休眠」的骨架提示（逗号分隔的 DormantKey）。结论每次从数据重算 */
+const DORMANT_HINT_KEY = "pwt-dormant";
+
+/** 顶排剩几张卡就用几列（Tailwind 要看得见完整类名，所以写成表，别拼字符串）。
+ *  5 张那档就是原来的写法；收起几张之后不换列数的话，剩下的会挤在左边留一大片空 */
+const METRIC_COLS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-2 sm:grid-cols-3",
+  4: "grid-cols-2 lg:grid-cols-4",
+  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+};
 
 /**
  * 回来模式的那张卡：隔了一阵没用再打开，总览只给这三件事（判据和取数都在 `comeback.ts`）。
@@ -113,6 +127,13 @@ export function DashboardShell({ onOpenModule }: Props) {
       return localStorage.getItem(COMEBACK_HINT_KEY) === todayStr();
     } catch {
       return false;
+    }
+  });
+  const [dormantHint] = useState<DormantKey[]>(() => {
+    try {
+      return (localStorage.getItem(DORMANT_HINT_KEY) ?? "").split(",").filter((k) => k in DORMANT_LABEL) as DormantKey[];
+    } catch {
+      return [];
     }
   });
   const [periodOn, setPeriodState] = useState(false);
@@ -195,9 +216,29 @@ export function DashboardShell({ onOpenModule }: Props) {
       }
 
       // 回来模式：隔了一阵没留痕迹 ⇒ 总览只给三件事。算不出来就当没有，别连累整个总览
+      // 各表最后留痕：回来模式和「收起休眠模块」共用这一次查询
+      let touches: Record<string, Touch> = {};
+      try {
+        touches = await tableTouches(today);
+      } catch {
+        touches = {};
+      }
+      let dormant: DormantKey[] = [];
+      try {
+        dormant = dormantKeys(today, touches, await getWeightLog());
+      } catch {
+        dormant = [];
+      }
+      try {
+        if (dormant.length) localStorage.setItem(DORMANT_HINT_KEY, dormant.join(","));
+        else localStorage.removeItem(DORMANT_HINT_KEY);
+      } catch {
+        // 同下：写不了只是少一个骨架提示
+      }
+
       let comeback: ComebackRow[] | null = null;
       try {
-        const last = await lastActiveBefore(today, entries, todos);
+        const last = lastActiveBefore(today, entries, todos, touches);
         if (isAway(last, today)) comeback = buildComeback(entries, todos, today, entryDone);
       } catch {
         comeback = null;
@@ -211,6 +252,7 @@ export function DashboardShell({ onOpenModule }: Props) {
 
       setStats({
         comeback,
+        dormant,
         plan: { done: planDone, total: todayPlan.length },
         todo: { done: todoDone, total: todayTodos.length, all: todoAll },
         cal: { eaten, target: calTarget, dinner: calTarget - (eaten - dn) },
@@ -271,6 +313,9 @@ export function DashboardShell({ onOpenModule }: Props) {
   const cb = s?.comeback ?? null;
   // 只显示三件事、把下面整页收起来：数据读完前按上次的提示猜，读完后以算出来的为准
   const focus = (s ? !!cb : comebackHint) && !full;
+  // 休眠的几块：`#/dashboard/full` 下全部照常显示（「完整总览」＝什么都不收）
+  const dormant = s ? s.dormant : dormantHint;
+  const hidden = new Set<DormantKey>(full ? [] : dormant);
   // 柱状图按条数画：全周最忙那天的条数当满格，各天之间才可比
   const weekDone = s ? s.bars.reduce((n, b) => n + (b?.done ?? 0), 0) : 0;
   const weekTotal = s ? s.bars.reduce((n, b) => n + (b?.total ?? 0), 0) : 0;
@@ -279,18 +324,23 @@ export function DashboardShell({ onOpenModule }: Props) {
   // 日日学 → 待办 → 时间轴 → 打卡 → 卡路里）。来自第 5 课用户访谈那次自查：她答「每天真在
   // 用的是日日学和待办，时间轴也用到」——那三个都是「看完就有动作」的决策型数字，所以排前面；
   // 卡路里/打卡是状态型、偶尔看，排后面。改顺序就改这个数组，别去动网格。
-  const metrics: { label: string; value: string; sub: string; id: string }[] = s
+  // key 为 null＝永远不收（日日学、待办是主线）；其余按 dormant.ts 的判据可能被收起
+  // 顶排里被收起了几张（体重不在顶排，不算）
+  const hiddenMetrics = (["plan", "habit", "cal"] as DormantKey[]).filter((k) => hidden.has(k)).length;
+  const metrics: { key: DormantKey | null; label: string; value: string; sub: string; id: string }[] = s
     ? [
-        { label: "日日学", value: `${s.learn.done}/${s.learn.total}`, sub: "今天看完", id: "study-log" },
+        { key: null, label: "日日学", value: `${s.learn.done}/${s.learn.total}`, sub: "今天看完", id: "study-log" },
         {
+          key: null,
           label: "待办",
           value: `${s.todo.done}/${s.todo.total}`,
           sub: `今天要做${s.todo.all > s.todo.total ? ` · 未完成共 ${s.todo.all}` : ""}`,
           id: "todo",
         },
-        { label: "时间轴", value: `${s.plan.done}/${s.plan.total}`, sub: "今日已完成", id: "study-plan" },
-        { label: "打卡", value: `${s.habit.done}/${s.habit.total}`, sub: "今日习惯", id: "todo" },
+        { key: "plan", label: "时间轴", value: `${s.plan.done}/${s.plan.total}`, sub: "今日已完成", id: "study-plan" },
+        { key: "habit", label: "打卡", value: `${s.habit.done}/${s.habit.total}`, sub: "今日习惯", id: "todo" },
         {
+          key: "cal",
           label: "卡路里",
           value: `${s.cal.eaten}`,
           sub: `目标 ${s.cal.target} · 晚餐${s.cal.dinner < 0 ? `超${-s.cal.dinner}` : `可吃 ${s.cal.dinner}`}`,
@@ -317,9 +367,9 @@ export function DashboardShell({ onOpenModule }: Props) {
       </div>
 
       {cb && !full && <ComebackCard rows={cb} onShowFull={() => nav(["full"])} />}
-      {cb && full && (
+      {full && (cb || dormant.length > 0) && (
         <button onClick={() => nav([])} className="mb-4 block text-sm text-primary hover:underline">
-          ← 只看今天的三件事
+          {cb ? "← 只看今天的三件事" : `← 收起 ${DORMANT_DAYS} 天没用的`}
         </button>
       )}
 
@@ -328,9 +378,9 @@ export function DashboardShell({ onOpenModule }: Props) {
       {!focus && (
         <>
       {/* 今日各模块完成度 */}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className={cn("grid gap-3", hidden.size > 0 ? "mb-2" : "mb-6", METRIC_COLS[5 - hiddenMetrics] ?? METRIC_COLS[5])}>
         {s
-          ? metrics.map((m) => (
+          ? metrics.filter((m) => m.key === null || !hidden.has(m.key)).map((m) => (
               <button
                 key={m.label}
                 onClick={() => onOpenModule(m.id)}
@@ -341,7 +391,7 @@ export function DashboardShell({ onOpenModule }: Props) {
                 <div className="mt-0.5 text-xs text-muted-foreground">{m.sub}</div>
               </button>
             ))
-          : Array.from({ length: 5 }).map((_, i) => (
+          : Array.from({ length: 5 - hiddenMetrics }).map((_, i) => (
               <div key={i} className={CARD}>
                 <div className="text-sm text-muted-foreground">…</div>
                 <div className="mt-1 text-2xl font-medium">—</div>
@@ -349,7 +399,18 @@ export function DashboardShell({ onOpenModule }: Props) {
             ))}
       </div>
 
+      {/* 收起的那几块留一行字：知道它们还在、怎么找回来。用一次就自动回来，不用来这儿点 */}
+      {hidden.size > 0 && (
+        <p className="mb-6 text-xs text-muted-foreground">
+          {DORMANT_DAYS} 天以上没用的先收起了：{dormant.map((k) => DORMANT_LABEL[k]).join(" · ")}。用一次就自动回来。{" "}
+          <button onClick={() => nav(["full"])} className="text-primary hover:underline">
+            展开
+          </button>
+        </p>
+      )}
+
       {/* 本周时间轴完成：柱子按「条数」画（不是按比例），左侧带刻度，一眼看出总量和完成了多少 */}
+      {!hidden.has("plan") && (
       <div className={cn("mb-6", CARD)}>
         <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-sm font-medium">本周时间轴完成</h2>
@@ -400,8 +461,10 @@ export function DashboardShell({ onOpenModule }: Props) {
           </div>
         </div>
       </div>
+      )}
 
       {/* 体重趋势（空腹体重，朝 12/27 目标线） */}
+      {!hidden.has("weight") && (
       <div className={cn("mb-6", CARD)}>
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-sm font-medium">最近七天体重趋势</h2>
@@ -482,6 +545,7 @@ export function DashboardShell({ onOpenModule }: Props) {
           })()
         )}
       </div>
+      )}
 
       {/* ───────── 四条线（页面最下，2026-07-30 加） ─────────
           整页由此读出一条缩放递进：顶排＝**今天**做了没有 → 本周柱＝**这周**漏了什么
