@@ -48,6 +48,16 @@ export function maximOf(homework: string): string {
   return m ? m[1].trim() : "";
 }
 
+/**
+ * 收起状态下展示用的心法：去掉红字标记，保留粗体。
+ * 批改里心法整句包着 `!!…!!`——在上千字的批改里它要靠红色跳出来；
+ * 但答案集里心法本身就是主角，27 张卡连起来是一整墙红字（2026-12-22 线上实看到的）。
+ * `!!!红粗!!!` 降成 `**粗**`，`!!红!!` 直接去掉标记。⚠️ 顺序：先三个再两个。
+ */
+export function plainMaxim(maxim: string): string {
+  return maxim.replace(/!!!/g, "**").replace(/!!/g, "");
+}
+
 /** 所有被批改过的条目，新的在前（同一天的按 id 稳定排序） */
 export function listAnswers(entries: Entry[]): Answer[] {
   const out: Answer[] = [];

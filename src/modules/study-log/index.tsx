@@ -35,7 +35,7 @@ import {
 import { ReviewQuiz } from "./ReviewQuiz";
 import { WordReview } from "./WordReview";
 import { ReviewTrack } from "./ReviewTrack";
-import { listAnswers, type Answer } from "./answers";
+import { listAnswers, plainMaxim, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
 import {
   REVIEW_GAPS,
@@ -513,7 +513,17 @@ function RichText({
         const b = p.match(/^\*\*([\s\S]+)\*\*$/);
         if (b) return <strong key={i} className="font-semibold text-foreground">{b[1]}</strong>;
         const r = p.match(/^!!([\s\S]+)!!$/);
-        if (r) return <span key={i} className="text-red-600">{r[1]}</span>;
+        if (r) {
+          // !!…!! 里允许再嵌 **粗体**（批改的心法常这么写）；不拆的话星号会原样露出来
+          return (
+            <span key={i} className="text-red-600">
+              {r[1].split(/(\*\*.+?\*\*)/g).map((s, j) => {
+                const bb = s.match(/^\*\*(.+)\*\*$/);
+                return bb ? <strong key={j} className="font-semibold">{bb[1]}</strong> : s;
+              })}
+            </span>
+          );
+        }
         return <span key={i}>{p}</span>;
       })}
     </>
@@ -1984,7 +1994,9 @@ function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle:
           {cfg?.name ?? a.entry.board}
           {a.entry.kind ? ` · ${a.entry.kind}` : ""}
         </span>
-        <span className={cn(READ_TITLE, "min-w-[7rem] flex-1")}>{a.entry.title ?? "（无标题）"}</span>
+        {/* 窄屏：标题独占第二行（order-last + basis-full），标签和日期分数留在第一行；
+            不这样的话 375px 上标题被标签挤成四个字一行的窄条（2026-12-22 线上实看到的） */}
+        <span className={cn(READ_TITLE, "order-last min-w-[7rem] flex-1 basis-full sm:order-none sm:basis-0")}>{a.entry.title ?? "（无标题）"}</span>
         <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           {a.entry.entry_date}
           {a.grade && (
@@ -1996,7 +2008,7 @@ function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle:
       </button>
       {!open && a.maxim && (
         <p className={cn("mt-2 whitespace-pre-wrap text-foreground/90", READ_BODY)}>
-          <RichText text={a.maxim} accent={pal.accent} term={term} setTerm={setTerm} />
+          <RichText text={plainMaxim(a.maxim)} accent={pal.accent} term={term} setTerm={setTerm} />
         </p>
       )}
       {open && (
