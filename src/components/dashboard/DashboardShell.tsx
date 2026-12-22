@@ -86,7 +86,8 @@ function ComebackCard({ rows, onShowFull }: { rows: ComebackRow[]; onShowFull: (
           );
           // 跳转走 hash（同 openTable）：Tauri 桌面端也通用
           return r.state === "pending" && hash ? (
-            <button key={r.key} onClick={() => { window.location.hash = hash; }} className={CARD_BTN}>
+            // flex-col：<button> 被网格拉高后默认把内容垂直居中，三格的字就对不齐了
+            <button key={r.key} onClick={() => { window.location.hash = hash; }} className={cn(CARD_BTN, "flex flex-col")}>
               {body}
             </button>
           ) : (

@@ -125,11 +125,19 @@ export function buildComeback(
 ): ComebackRow[] | null {
   const daily = entries.filter((e) => e.kind !== "note" && !NOT_DAILY.has(e.board) && !!e.entry_date);
 
-  // ① 一条日日学：今天的优先，今天没有就给最近一条没看的
+  // ① 一条日日学：今天的优先，今天没有就给最近一条没看的。
+  // ⚠️ 同一天里**要动手写的作业排最后**（meta.exercise）：回来第一件事该是读一条，
+  //    不是做一套题——第一版线上实看，挑出来的正好是新概念那套练习。
+  const isExercise = (e: Entry) => (metaOf(e).exercise === true ? 1 : 0);
   const readToday = daily.filter((e) => metaOf(e).doneOn === today).length;
   const next = daily
     .filter((e) => (e.entry_date as string) <= today && !isDone(e))
-    .sort((a, b) => (b.entry_date as string).localeCompare(a.entry_date as string) || a.sort_order - b.sort_order)[0];
+    .sort(
+      (a, b) =>
+        (b.entry_date as string).localeCompare(a.entry_date as string) ||
+        isExercise(a) - isExercise(b) ||
+        a.sort_order - b.sort_order,
+    )[0];
   const learn: ComebackRow =
     readToday > 0
       ? { key: "learn", label: "日日学", state: "done", text: `今天看完了 ${readToday} 条`, sub: "", hash: null }
