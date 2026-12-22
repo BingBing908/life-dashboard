@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { modules, getModule } from "@/modules/registry";
 import { cn } from "@/lib/utils";
 import { getPersistError } from "@/lib/db";
-import { SYNC_TABLE_COUNT, getSyncFailures, hasEverSyncedTable, runSync, syncDiagnostics, syncEnabled } from "@/lib/sync";
+import { SYNC_TABLE_COUNT, getSyncFailures, hasEverSyncedTable, isSyncing, runSync, syncDiagnostics, syncEnabled } from "@/lib/sync";
 import { SUPABASE_DASHBOARD_URL, assessSync, type SyncVerdict } from "@/lib/syncDiagnosis";
 import { openLink } from "@/lib/openLink";
 
@@ -81,7 +81,7 @@ export default function App() {
     let assessSeq = 0;
     const assess = () => {
       const seq = ++assessSeq;
-      void assessSync(getSyncFailures(), SYNC_TABLE_COUNT)
+      void assessSync(getSyncFailures(), SYNC_TABLE_COUNT, isSyncing())
         .then((v) => {
           if (alive && seq === assessSeq) setVerdict(v);
         })

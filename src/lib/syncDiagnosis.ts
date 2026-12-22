@@ -23,6 +23,7 @@ export type SyncProblem =
   | "table" // 云端没建这张表
   | "denied" // 权限
   | "flaky" // 个别表这次没连上，会自动重试
+  | "pending" // 这一轮还没跑完，已经有表没连上——先别下结论
   | "unknown";
 
 export interface SyncVerdict {
@@ -71,54 +72,69 @@ export function missingColumn(msg: string): string | null {
   return b ? b[1] : null;
 }
 
+/** 这条报错是不是「没连上」那一类（而不是表结构/权限的事） */
+function isSoft(f: SyncFail): boolean {
+  const c = classifyMessage(f.message);
+  return c === "network" || c === "other";
+}
+
 /**
  * 是不是「连接层」的问题：绝大多数表都挂了，而且没有一条是结构性报错。
  * ⚠️ 门槛是八成而不是全部：同步是逐表跑的，恢复的瞬间可能恰好有一两张表先通了。
+ *
+ * ⚠️⚠️ **这个判据只用来认「云端有回应但接口全挂」（asleep）**，别拿它当暂停/断网的前提
+ * （第一版就是这么写的，线上一模拟就露馅）：请求**直接失败**时，底层库自己会带退避重试，
+ * 一张表要 30 秒左右才判失败，15 张跑完一轮七八分钟。等「八成都挂」才下结论的话，
+ * 这七八分钟里横幅一直在说「1 张表没连上，多半是网络抖了一下」——在真故障里这句话是错的。
+ * 所以暂停/断网/被挡改成**看探测结果**：项目地址到不了，就是到不了，不用等别的表陪它挂。
  */
 export function isConnectionLevel(fails: SyncFail[], total: number): boolean {
   if (fails.length < Math.max(2, Math.ceil(total * 0.8))) return false;
-  return fails.every((f) => {
-    const c = classifyMessage(f.message);
-    return c === "network" || c === "other";
-  });
+  return fails.every(isSoft);
 }
 
 const LOCAL_SAFE = "这期间的改动存在这台设备上，恢复后自动同步。";
 
 /**
- * 出结论。`probe` 只在连接层问题时有意义：
- * project＝项目自己的地址有没有回应，internet＝supabase.com 到不到得了（null＝没探）。
+ * 出结论。`probe`：project＝项目自己的地址有没有回应，internet＝supabase.com 到不到得了
+ * （null＝没探）；syncing＝这一轮同步还在跑。
  */
 export function diagnose(
   fails: SyncFail[],
   total: number,
-  probe: { online: boolean; project: boolean | null; internet: boolean | null },
+  probe: { online: boolean; project: boolean | null; internet: boolean | null; syncing: boolean },
 ): SyncVerdict | null {
   if (fails.length === 0) return null;
   const rawOf = (f: SyncFail) => `${f.table}: ${f.message}`.slice(0, 160);
+  const soft = fails.filter(isSoft);
 
-  if (isConnectionLevel(fails, total)) {
-    const raw = rawOf(fails[0]);
+  // ① 有表没连上，而且探测说项目地址确实到不了 ⇒ 连接层，**不管已经挂了几张**
+  if (soft.length > 0 && (!probe.online || probe.project === false)) {
+    const raw = rawOf(soft[0]);
     if (!probe.online)
       return { problem: "offline", level: "info", title: "这台设备现在没联网", action: `不用做什么。${LOCAL_SAFE}`, dashboard: false, raw };
-    if (probe.project === false && probe.internet === true)
+    if (probe.internet === true)
       return {
         problem: "paused",
         level: "warn",
-        title: `云端连不上（${fails.length} 张表全挂），项目地址解析不到——多半是 Supabase 项目被自动暂停了`,
+        title: "云端连不上，项目地址解析不到——多半是 Supabase 项目被自动暂停了",
         action: `打开 Supabase 控制台，页面写着 paused 就点 Resume project（别点 Upgrade to Pro）。不用跑 SQL，数据不会丢。${LOCAL_SAFE}`,
         dashboard: true,
         raw,
       };
-    if (probe.project === false)
-      return {
-        problem: "unreachable",
-        level: "warn",
-        title: `这台设备的网络到不了 Supabase（${fails.length} 张表全挂）`,
-        action: `别的网站能开的话，是当前网络把它挡了（公司网络、代理）：换个网络，或等一会儿。不用跑 SQL。${LOCAL_SAFE}`,
-        dashboard: false,
-        raw,
-      };
+    return {
+      problem: "unreachable",
+      level: "warn",
+      title: "这台设备的网络到不了 Supabase",
+      action: `别的网站能开的话，是当前网络把它挡了（公司网络、代理）：换个网络，或等一会儿。不用跑 SQL。${LOCAL_SAFE}`,
+      dashboard: false,
+      raw,
+    };
+  }
+
+  // ② 项目地址有回应，但绝大多数表都挂了 ⇒ 实例没醒 / 维护
+  if (isConnectionLevel(fails, total)) {
+    const raw = rawOf(fails[0]);
     return {
       problem: "asleep",
       level: "warn",
@@ -172,6 +188,16 @@ export function diagnose(
       dashboard: false,
       raw: rawOf(other[0]),
     };
+  // 这一轮还没跑完：现在说「网络抖了一下」为时过早（后面的表可能接着挂），先如实说在等
+  if (probe.syncing)
+    return {
+      problem: "pending",
+      level: "info",
+      title: `正在同步，已有 ${fails.length} 张表没连上（${fails.map((f) => f.table).join("、")}）`,
+      action: "还在重试，这一轮跑完这里会给出结论，现在不用做什么。",
+      dashboard: false,
+      raw: rawOf(fails[0]),
+    };
   return {
     problem: "flaky",
     level: "info",
@@ -200,14 +226,18 @@ async function reachable(url: string): Promise<boolean> {
   }
 }
 
-/** 给横幅用：拿失败列表出结论。只有「连接层 + 设备自认为在线」时才发探测请求 */
-export async function assessSync(fails: SyncFail[], total: number): Promise<SyncVerdict | null> {
+/**
+ * 给横幅用：拿失败列表出结论。
+ * 只要有表是「没连上」那一类、且设备自认为在线，就发探测（两个小请求）；
+ * 全是结构性报错、或者没有失败时，零请求。
+ */
+export async function assessSync(fails: SyncFail[], total: number, syncing: boolean): Promise<SyncVerdict | null> {
   if (fails.length === 0) return null;
   const online = typeof navigator === "undefined" || navigator.onLine !== false;
-  if (!online || !isConnectionLevel(fails, total)) return diagnose(fails, total, { online, project: null, internet: null });
+  if (!online || !fails.some(isSoft)) return diagnose(fails, total, { online, project: null, internet: null, syncing });
   const [project, internet] = await Promise.all([
     reachable(`${SUPABASE_URL}/rest/v1/`),
     reachable("https://supabase.com/favicon.ico"),
   ]);
-  return diagnose(fails, total, { online, project, internet });
+  return diagnose(fails, total, { online, project, internet, syncing });
 }
