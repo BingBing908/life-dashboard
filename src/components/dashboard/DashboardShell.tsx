@@ -119,9 +119,15 @@ function ComebackCard({ rows, onShowFull }: { rows: ComebackRow[]; onShowFull: (
 }
 
 export function DashboardShell({ onOpenModule }: Props) {
-  // 回来模式下「看完整总览」是换页级的状态 ⇒ 进 hash（#/dashboard/full），刷新不丢
+  // 总览的三档显示，都是换页级的状态 ⇒ 进 hash，刷新不丢：
+  //   #/dashboard       默认：回来模式时只有三件事；平常＝总览，休眠的几块收着
+  //   #/dashboard/full  回来模式下点「看完整总览」＝**平常的总览**（休眠的照样收着）
+  //   #/dashboard/all   再点「展开」＝什么都不收
+  // ⚠️ full 不能顺手把休眠的也摊开（第一版就是这么写的）：回来第一天点开看到的又是一排 0，
+  //    而且「收起之后长什么样」在回来模式那天根本看不到。
   const [sub, nav] = useSubPath("dashboard");
-  const full = sub[0] === "full";
+  const all = sub[0] === "all";
+  const full = all || sub[0] === "full";
   const [comebackHint] = useState(() => {
     try {
       return localStorage.getItem(COMEBACK_HINT_KEY) === todayStr();
@@ -313,9 +319,9 @@ export function DashboardShell({ onOpenModule }: Props) {
   const cb = s?.comeback ?? null;
   // 只显示三件事、把下面整页收起来：数据读完前按上次的提示猜，读完后以算出来的为准
   const focus = (s ? !!cb : comebackHint) && !full;
-  // 休眠的几块：`#/dashboard/full` 下全部照常显示（「完整总览」＝什么都不收）
+  // 休眠的几块：只有 `#/dashboard/all` 才全部摊开
   const dormant = s ? s.dormant : dormantHint;
-  const hidden = new Set<DormantKey>(full ? [] : dormant);
+  const hidden = new Set<DormantKey>(all ? [] : dormant);
   // 柱状图按条数画：全周最忙那天的条数当满格，各天之间才可比
   const weekDone = s ? s.bars.reduce((n, b) => n + (b?.done ?? 0), 0) : 0;
   const weekTotal = s ? s.bars.reduce((n, b) => n + (b?.total ?? 0), 0) : 0;
@@ -367,11 +373,16 @@ export function DashboardShell({ onOpenModule }: Props) {
       </div>
 
       {cb && !full && <ComebackCard rows={cb} onShowFull={() => nav(["full"])} />}
-      {full && (cb || dormant.length > 0) && (
-        <button onClick={() => nav([])} className="mb-4 block text-sm text-primary hover:underline">
-          {cb ? "← 只看今天的三件事" : `← 收起 ${DORMANT_DAYS} 天没用的`}
+      {/* 往回退一档：all → full（回来模式）或默认；full → 三件事 */}
+      {all && dormant.length > 0 ? (
+        <button onClick={() => nav(cb ? ["full"] : [])} className="mb-4 block text-sm text-primary hover:underline">
+          ← 收起 {DORMANT_DAYS} 天没用的
         </button>
-      )}
+      ) : full && cb ? (
+        <button onClick={() => nav([])} className="mb-4 block text-sm text-primary hover:underline">
+          ← 只看今天的三件事
+        </button>
+      ) : null}
 
       {/* 回来模式下，下面这些（顶排五个数、本周柱、体重、四条线）整段收起——
           它们此刻只会显示一排 0。数据都还在，点「看完整总览」原样出来。 */}
@@ -403,7 +414,7 @@ export function DashboardShell({ onOpenModule }: Props) {
       {hidden.size > 0 && (
         <p className="mb-6 text-xs text-muted-foreground">
           {DORMANT_DAYS} 天以上没用的先收起了：{dormant.map((k) => DORMANT_LABEL[k]).join(" · ")}。用一次就自动回来。{" "}
-          <button onClick={() => nav(["full"])} className="text-primary hover:underline">
+          <button onClick={() => nav(["all"])} className="text-primary hover:underline">
             展开
           </button>
         </p>
