@@ -429,6 +429,50 @@ export function dueEntries(entries: Entry[], today = todayStr()): Entry[] {
     .sort((a, b) => (a.entry_date ?? "").localeCompare(b.entry_date ?? ""));
 }
 
+/**
+ * 一天最多排几条条目复习（2026-12-22，「回来模式」的另一半）。
+ *
+ * **为什么要封顶**：停了一个多月再打开，复习页是「今天要复习 38 条」、每条挂着「晚了 47 天」。
+ * 一条默写型要 8–9 分钟，38 条不是一个午休还得完的；一眼看过去只有一个结论：还不清，关掉。
+ * 封顶之后每天就是做得完的一批，其余**自然顺延**——它们本来就一直是到期状态，
+ * 明天还在队列里，不需要另外记「排到了哪天」。
+ *
+ * ⚠️ 这是**常开**的，不跟总览的回来模式一起开关：38 条按每天 10 条要四天才清完，
+ * 而回来模式只管回来的第一天。到期数不超过这个数的平常日子，行为和以前完全一样。
+ */
+export const REVIEW_DAILY_CAP = 10;
+
+export interface ReviewQueue {
+  /** 今天排给她的（学得早的在前） */
+  shown: Entry[];
+  /** 到期了但今天不排、顺延到后面的条数 */
+  deferred: number;
+  /** 今天已经复习过的条数（占今天的额度） */
+  passedToday: number;
+  /** 到期的比一天的额度多＝在还积压。这时不显示「晚了 N 天」——那个数字只会劝退 */
+  backlog: boolean;
+}
+
+/**
+ * 今天的复习队列＝到期的里面取前「额度 − 今天已做」条。
+ *
+ * ⚠️ **所有要显示「今天复习几条」的地方都走这里**（复习页、日日学首页的按钮、总览的三件事），
+ * 别再直接数 `dueEntries().length`——那是「欠了多少」，不是「今天做多少」，两个数混着显示就会打架。
+ * ⚠️ 额度按「今天已做的」扣，而不是永远露 10 条：否则做完 10 条又冒出 10 条，等于没封顶。
+ * `extra`＝她做完之后主动要的加餐（复习页的「再来 5 条」），只活在那一页的 state 里。
+ */
+export function reviewQueue(entries: Entry[], today = todayStr(), extra = 0): ReviewQueue {
+  const due = dueEntries(entries, today);
+  const passedToday = entries.filter((e) => isReviewable(e) && reviewDates(e).includes(today)).length;
+  const shown = due.slice(0, Math.max(0, REVIEW_DAILY_CAP + extra - passedToday));
+  return {
+    shown,
+    deferred: due.length - shown.length,
+    passedToday,
+    backlog: due.length + passedToday > REVIEW_DAILY_CAP,
+  };
+}
+
 /** 未来还排着的复习：{ 日期: 条数 }，只看今天之后 */
 export function upcomingByDate(
   entries: Entry[],

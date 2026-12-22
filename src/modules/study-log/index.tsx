@@ -38,16 +38,16 @@ import { ReviewTrack } from "./ReviewTrack";
 import { listAnswers, plainMaxim, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
 import {
+  REVIEW_DAILY_CAP,
   REVIEW_GAPS,
-  dueEntries,
   hintLabel,
-  isDueToday,
   isShortRound,
   overdueDays,
   passPatch,
   recallCard,
   reviewHint,
   reviewKindOf,
+  reviewQueue,
   reviewStage,
   reviewTarget,
   upcomingByDate,
@@ -1822,9 +1822,12 @@ function ReviewBoard({
    * 卡片的 key 是 e.id、顺序变了组件不会重挂载，所以它自己的「我刚才答错过」状态留得住。
    */
   const [missed, setMissed] = useState<string[]>([]);
-  const items = entries
-    .filter((e) => isDueToday(e, today))
-    .sort((a, b) => (a.entry_date ?? "").localeCompare(b.entry_date ?? ""))
+  /** 今天的额度做完之后她主动要的加餐条数（「再来 5 条」）。只活在这一页，刷新归零 */
+  const [extra, setExtra] = useState(0);
+  // 封顶后的今日队列（见 review.ts 的 reviewQueue）；到期但没排进今天的在 q.deferred
+  const q = reviewQueue(entries, today, extra);
+  const items = q.shown
+    .slice()
     .sort((a, b) => {
       const ia = missed.indexOf(a.id), ib = missed.indexOf(b.id);
       // 没答错过的排前面；都答错过的按答错先后排
@@ -1847,9 +1850,19 @@ function ReviewBoard({
         <WordReview entries={entries} onPass={onWordPass} />
         <div className="space-y-2 py-10 text-sm text-muted-foreground">
           <p className="font-medium text-emerald-700">
-            {passedNow.length > 0 ? "今天的复习都默完了 🎉" : "今天没有到期的条目复习 🎉"}
+            {q.deferred > 0
+              ? `今天这 ${q.passedToday} 条复习完了 🎉`
+              : passedNow.length > 0 ? "今天的复习都默完了 🎉" : "今天没有到期的条目复习 🎉"}
           </p>
           {passedLine}
+          {q.deferred > 0 && (
+            <p>
+              攒下的还有 {q.deferred} 条，已经排到后面几天，明天再来就行。{" "}
+              <button onClick={() => setExtra((n) => n + 5)} className="text-primary hover:underline">
+                还有力气，再来 5 条
+              </button>
+            </p>
+          )}
           <p>
             每默过一次，下次就隔 {REVIEW_GAPS.join("/")} 天再来（越往后越疏）——古诗、英语精读、
             英语谚语、成语都会回到这里，五次全对就算记牢了。
@@ -1868,6 +1881,11 @@ function ReviewBoard({
           今天要复习 <span className="font-medium text-foreground">{items.length}</span> 条：
           整篇默一遍→批改→把写错的句子一句句订正到全对→再整篇默一遍全对，才算通过。
         </p>
+        {q.deferred > 0 && (
+          <p className="text-sm text-muted-foreground">
+            攒下来的不用一次还清：每天最多排 {REVIEW_DAILY_CAP} 条，另外 {q.deferred} 条自动顺延到后面几天。
+          </p>
+        )}
         {passedLine}
         <UpcomingLine entries={entries} today={today} />
       </div>
@@ -1902,7 +1920,8 @@ function ReviewBoard({
               <span className="text-xs text-muted-foreground">
                 第 {nth}/{REVIEW_GAPS.length} 次{e.entry_date ? ` · 学于 ${formatDateCn(e.entry_date)}` : ""}
               </span>
-              {over > 0 && (
+              {/* 在还积压时不显示：38 条每条挂一个「晚了 47 天」只会劝退，见 REVIEW_DAILY_CAP */}
+              {over > 0 && !q.backlog && (
                 <span
                   className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700"
                   title="上次之后该复习的那天没打开，攒下来了。今天默过就顺延，不会一直逾期"
@@ -2098,8 +2117,8 @@ function Page() {
 
   const cfg = board ? (board === "review" ? REVIEW_CFG : BOARDS.find((b) => b.key === board)!) : null;
   const rvToday = todayStr();
-  // 复习待办数：今天到期（含逾期）且还没默到全对的条数，通过一条即减一
-  const reviewCount = dueEntries(all, rvToday).length;
+  // 复习待办数：**今天排给她的**条数（封顶之后的，见 reviewQueue），不是全部到期数；通过一条即减一
+  const reviewCount = reviewQueue(all, rvToday).shown.length;
   // 单词是另一条队列（进度存在精读条目的 meta.wordSrs 里），按钮上分开显示
   const wordDue = dueWords(all, rvToday).length;
   // 答案集入口上的数字：被批改过的条目数（单一来源 listAnswers，别在这儿另数一遍）

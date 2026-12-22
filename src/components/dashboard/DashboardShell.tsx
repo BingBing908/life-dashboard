@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { CARD, CARD_BTN, PAGE } from "@/lib/ui";
+import { CARD, CARD_BTN, CARD_TITLE, PAGE, SUBCARD } from "@/lib/ui";
+import { useSubPath } from "@/lib/hashRoute";
 import { addDays, mondayOf, todayStr } from "@/lib/dates";
 import {
   dayNumOf,
@@ -26,6 +27,7 @@ import { dayCalories, getCalTarget, getMeals, getWeightLog, setWeightEntry, type
 import { getCheckins, habitOnDay, listHabits } from "@/modules/habit-checkin/data";
 import { listAllEntries } from "@/modules/study-log/data";
 import { entryDone } from "@/modules/study-log";
+import { buildComeback, isAway, lastActiveBefore, type ComebackRow } from "./comeback";
 
 interface Props {
   onOpenModule: (id: string) => void;
@@ -41,6 +43,8 @@ interface Stats {
   bars: (Bar | null)[];
   /** 四条线里的三条计划线（体重那格在渲染时算，见 fourLines.ts） */
   planLines: LineCell[];
+  /** 回来模式的三件事；不在回来模式＝null（见 comeback.ts） */
+  comeback: ComebackRow[] | null;
 }
 
 const DAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
@@ -49,7 +53,67 @@ const DAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
  *  2026-07-28 去掉了下面那排模块入口摘要卡（跟侧栏重复）。 */
 const WEIGHT_GOAL = 58; // 12/27 减重验收目标（kg）
 
+/** 「这台设备上次算出来今天是回来模式」的渲染提示（值＝那天的日期）。
+ *  ⚠️ 只用来决定数据读完之前画哪种骨架，免得先闪一下完整总览再换成三件事；
+ *  **结论本身每次都从数据重算**（见 comeback.ts），这个 key 丢了、错了都不影响对错。 */
+const COMEBACK_HINT_KEY = "pwt-comeback-day";
+
+/**
+ * 回来模式的那张卡：隔了一阵没用再打开，总览只给这三件事（判据和取数都在 `comeback.ts`）。
+ *
+ * ⚠️ 文案刻意**不写「你 N 天没来了」**：复习页的「晚了 47 天」已经证明这种数字只会劝退，
+ * 她停下来之后本来就在自责，首页不需要再报一次数。
+ * ⚠️ 顶层组件，别挪进 DashboardShell 函数体里（全站那条规矩）。
+ */
+function ComebackCard({ rows, onShowFull }: { rows: ComebackRow[]; onShowFull: () => void }) {
+  const left = rows.filter((r) => r.state === "pending").length;
+  return (
+    <div className={cn("mb-6", CARD)}>
+      <h2 className={CARD_TITLE}>{left === 0 ? "今天的都做完了" : "有一阵没来了"}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {left === 0 ? "这就算回来了。明天打开是平常的总览。" : "落下的不用补。今天只做这几件，做完就算回来了。"}
+      </p>
+      {/* 窄屏那一档显式 grid-cols-1（全站规矩：不写的话长标题会把 auto 轨道顶开） */}
+      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+        {rows.map((r) => {
+          const hash = r.hash;
+          const body = (
+            <>
+              <div className="text-sm text-muted-foreground">{r.state === "done" ? `✓ ${r.label}` : r.label}</div>
+              <div className={cn("mt-1 text-base font-medium", r.state !== "pending" && "text-muted-foreground")}>{r.text}</div>
+              {r.sub && <div className="mt-0.5 text-xs text-muted-foreground">{r.sub}</div>}
+            </>
+          );
+          // 跳转走 hash（同 openTable）：Tauri 桌面端也通用
+          return r.state === "pending" && hash ? (
+            <button key={r.key} onClick={() => { window.location.hash = hash; }} className={CARD_BTN}>
+              {body}
+            </button>
+          ) : (
+            <div key={r.key} className={SUBCARD}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
+      <button onClick={onShowFull} className="mt-4 text-sm text-primary hover:underline">
+        看完整总览 →
+      </button>
+    </div>
+  );
+}
+
 export function DashboardShell({ onOpenModule }: Props) {
+  // 回来模式下「看完整总览」是换页级的状态 ⇒ 进 hash（#/dashboard/full），刷新不丢
+  const [sub, nav] = useSubPath("dashboard");
+  const full = sub[0] === "full";
+  const [comebackHint] = useState(() => {
+    try {
+      return localStorage.getItem(COMEBACK_HINT_KEY) === todayStr();
+    } catch {
+      return false;
+    }
+  });
   const [periodOn, setPeriodState] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
   const [weightLog, setWeightLog] = useState<Record<string, DayWeight>>({});
@@ -129,7 +193,23 @@ export function DashboardShell({ onOpenModule }: Props) {
         bars.push({ done, total: dayItems.length, isToday: date === today });
       }
 
+      // 回来模式：隔了一阵没留痕迹 ⇒ 总览只给三件事。算不出来就当没有，别连累整个总览
+      let comeback: ComebackRow[] | null = null;
+      try {
+        const last = await lastActiveBefore(today, entries, todos);
+        if (isAway(last, today)) comeback = buildComeback(entries, todos, today, entryDone);
+      } catch {
+        comeback = null;
+      }
+      try {
+        if (comeback) localStorage.setItem(COMEBACK_HINT_KEY, today);
+        else localStorage.removeItem(COMEBACK_HINT_KEY);
+      } catch {
+        // 隐私模式写不了 localStorage：只是少一个骨架提示
+      }
+
       setStats({
+        comeback,
         plan: { done: planDone, total: todayPlan.length },
         todo: { done: todoDone, total: todayTodos.length, all: todoAll },
         cal: { eaten, target: calTarget, dinner: calTarget - (eaten - dn) },
@@ -187,6 +267,9 @@ export function DashboardShell({ onOpenModule }: Props) {
   })();
 
   const s = stats;
+  const cb = s?.comeback ?? null;
+  // 只显示三件事、把下面整页收起来：数据读完前按上次的提示猜，读完后以算出来的为准
+  const focus = (s ? !!cb : comebackHint) && !full;
   // 柱状图按条数画：全周最忙那天的条数当满格，各天之间才可比
   const weekDone = s ? s.bars.reduce((n, b) => n + (b?.done ?? 0), 0) : 0;
   const weekTotal = s ? s.bars.reduce((n, b) => n + (b?.total ?? 0), 0) : 0;
@@ -232,6 +315,17 @@ export function DashboardShell({ onOpenModule }: Props) {
         </button>
       </div>
 
+      {cb && !full && <ComebackCard rows={cb} onShowFull={() => nav(["full"])} />}
+      {cb && full && (
+        <button onClick={() => nav([])} className="mb-4 block text-sm text-primary hover:underline">
+          ← 只看今天的三件事
+        </button>
+      )}
+
+      {/* 回来模式下，下面这些（顶排五个数、本周柱、体重、四条线）整段收起——
+          它们此刻只会显示一排 0。数据都还在，点「看完整总览」原样出来。 */}
+      {!focus && (
+        <>
       {/* 今日各模块完成度 */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {s
@@ -440,6 +534,9 @@ export function DashboardShell({ onOpenModule }: Props) {
               ))}
         </div>
       </div>
+
+        </>
+      )}
 
       {/* 原来这儿有一排「模块入口摘要卡」（时间轴/待办/饮食/日日学/小表格），
           2026-07-28 Rosie 要求删除：左边侧栏已经能进各模块，顶排完成度卡也能点进去，
