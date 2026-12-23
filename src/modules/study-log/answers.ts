@@ -23,7 +23,31 @@ export interface Answer {
   maxim: string;
   /** 条目自己的术语释义（批改里的 [[词]] 点开要用） */
   glossary: Record<string, string>;
+  /** 「遮住重做」的记录，旧的在前（见 Redo） */
+  redos: Redo[];
 }
+
+/**
+ * 一次「遮住重做」（2026-12-23）。存在**这道题自己的** `meta.redo` 数组里——
+ * 和批改同一个单一来源，不另建表。
+ *
+ * **为什么要有**：答案集是只读的，看完示范改写就结束了；而她的短板是表达，
+ * 表达只有重新说一遍才会长进。重做＝只留题目，把当时的回答、批改、示范改写都遮住，
+ * 写完再对照。
+ *
+ * ⚠️ 它**不参与** `entryDone`、不进复习队列——是她想练才练的东西，别变成又一笔欠账。
+ * ⚠️ 我（Claude）给某一版写点评时写进那一条的 `fb`：**先 GET 整份 meta 再合并**（meta 覆盖铁律）。
+ */
+export interface Redo {
+  /** 哪天写的（本地日期 YYYY-MM-DD） */
+  on: string;
+  text: string;
+  /** Claude 对这一版的点评；她开口要批才会有 */
+  fb?: string;
+}
+
+/** 每道题只留最近几版：meta 是整列同步的，别让它无限长 */
+export const REDO_KEEP = 5;
 
 function metaOf(e: Entry): Record<string, unknown> {
   try {
@@ -32,6 +56,25 @@ function metaOf(e: Entry): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+/** 读出这道题的重做记录；形状不对的条目直接丢掉，不让一条坏数据弄崩整页 */
+export function redosOf(e: Entry): Redo[] {
+  const r = metaOf(e).redo;
+  if (!Array.isArray(r)) return [];
+  const out: Redo[] = [];
+  for (const x of r as unknown[]) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    if (typeof o.on !== "string" || typeof o.text !== "string" || !o.text.trim()) continue;
+    out.push(typeof o.fb === "string" && o.fb.trim() ? { on: o.on, text: o.text, fb: o.fb } : { on: o.on, text: o.text });
+  }
+  return out;
+}
+
+/** 追加一版重做，返回要并进 meta 的 patch（交给 patchEntry） */
+export function redoPatch(e: Entry, text: string, today: string): { redo: Redo[] } {
+  return { redo: [...redosOf(e), { on: today, text: text.trim() }].slice(-REDO_KEEP) };
 }
 
 /** 取第一处 `【批改 · X】`；X 只认 A / A- / B+ 这种字母档，别的写法一律当没打分 */
@@ -72,6 +115,7 @@ export function listAnswers(entries: Entry[]): Answer[] {
       grade: gradeOf(hw),
       maxim: maximOf(hw),
       glossary: g && typeof g === "object" ? (g as Record<string, string>) : {},
+      redos: redosOf(e),
     });
   }
   return out.sort(

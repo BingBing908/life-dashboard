@@ -48,7 +48,7 @@ function localDate(iso: string | null | undefined): string | null {
   return Number.isNaN(t) ? null : toDateStr(new Date(t));
 }
 
-/** 日日学条目里她留下的日期：哪天看完的、哪几天复习过 */
+/** 日日学条目里她留下的日期：哪天看完的、哪几天复习过、哪几天重做过答案集里的题 */
 function studyDates(e: Entry): string[] {
   const m = metaOf(e);
   const out: string[] = [];
@@ -58,6 +58,12 @@ function studyDates(e: Entry): string[] {
     for (const r of m.revs as unknown[]) {
       if (typeof r === "string") out.push(r);
       else if (r && typeof r === "object" && typeof (r as { d?: unknown }).d === "string") out.push((r as { d: string }).d);
+    }
+  }
+  // 「遮住重做」（meta.redo）也是她亲手留下的——不读它的话，她重做了三道题总览还当她没来
+  if (Array.isArray(m.redo)) {
+    for (const r of m.redo as unknown[]) {
+      if (r && typeof r === "object" && typeof (r as { on?: unknown }).on === "string") out.push((r as { on: string }).on);
     }
   }
   return out.filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).map((d) => d.slice(0, 10));

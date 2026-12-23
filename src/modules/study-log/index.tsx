@@ -21,7 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { CARD, PAGE, READ_BODY, READ_TITLE } from "@/lib/ui";
+import { CARD, PAGE, READ_BODY, READ_TITLE, SUBCARD, TWO_COL } from "@/lib/ui";
 import { addDays, formatDateCn, todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import type { AppModule } from "../types";
@@ -35,7 +35,7 @@ import {
 import { ReviewQuiz } from "./ReviewQuiz";
 import { WordReview } from "./WordReview";
 import { ReviewTrack } from "./ReviewTrack";
-import { listAnswers, plainMaxim, type Answer } from "./answers";
+import { listAnswers, plainMaxim, redoPatch, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
 import {
   REVIEW_DAILY_CAP,
@@ -2000,7 +2000,7 @@ function ReviewBoard({
  * ⚠️ 标题行是一整个 <button>，所以心法和批改正文**必须在它外面**：RichText 会把 [[术语]]
  *   渲染成 <button>，套进去就是 button 里嵌 button。
  */
-function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle: () => void }) {
+function AnswerCard({ a, open, onToggle, onRedo }: { a: Answer; open: boolean; onToggle: () => void; onRedo: () => void }) {
   const [term, setTerm] = useState<string | null>(null);
   const cfg = BOARDS.find((b) => b.key === a.entry.board);
   const pal = cfg?.c ?? BLUE_MAIN;
@@ -2037,6 +2037,36 @@ function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle:
           </p>
         </div>
       )}
+      {/* 重做记录只在展开时给（新的在前）：收起状态是拿来扫心法的，不往里塞长文 */}
+      {open && a.redos.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {a.redos
+            .slice()
+            .reverse()
+            .map((r, i) => (
+              <div key={`${r.on}-${i}`} className={SUBCARD}>
+                <p className="mb-1 text-xs font-medium" style={{ color: pal.sub }}>重做 · {r.on}</p>
+                <p className={cn("whitespace-pre-wrap text-foreground/90", READ_BODY)}>{r.text}</p>
+                {r.fb && (
+                  <p className={cn("mt-2 whitespace-pre-wrap border-t pt-2 text-foreground/90", READ_BODY)}>
+                    <RichText text={r.fb} accent={pal.accent} term={term} setTerm={setTerm} />
+                  </p>
+                )}
+              </div>
+            ))}
+        </div>
+      )}
+      {/* 重做入口：独立一行放在标题按钮外面（标题行是整个 <button>，不能再套按钮） */}
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <button
+          onClick={onRedo}
+          className="shrink-0 rounded-full border px-2.5 py-0.5 transition-colors hover:bg-accent"
+          style={{ borderColor: pal.accent + "88", color: pal.sub }}
+        >
+          遮住再答一遍
+        </button>
+        <span>{a.redos.length > 0 ? `重做过 ${a.redos.length} 次 · 最近 ${a.redos[a.redos.length - 1].on}` : "只答过一次"}</span>
+      </div>
       {term && a.glossary[term] && (
         <div className={cn("mt-2 rounded-md border p-2.5", READ_BODY)} style={{ borderColor: pal.accent + "55", background: pal.accent + "0e" }}>
           <p className="mb-1 font-medium" style={{ color: pal.accent }}>{term}</p>
@@ -2054,7 +2084,17 @@ function AnswerCard({ a, open, onToggle }: { a: Answer; open: boolean; onToggle:
  * ⚠️ 筛选是「换页」级别的状态 ⇒ 进 hash 子路径（铁律 3），由 Page 传进来；
  *   「展开了哪一张」只是页内手风琴，留在组件 state 里。
  */
-function AnswerBook({ entries, filter, onFilter }: { entries: Entry[]; filter: string | null; onFilter: (b: string | null) => void }) {
+function AnswerBook({
+  entries,
+  filter,
+  onFilter,
+  onRedo,
+}: {
+  entries: Entry[];
+  filter: string | null;
+  onFilter: (b: string | null) => void;
+  onRedo: (id: string) => void;
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const answers = listAnswers(entries);
   if (answers.length === 0) {
@@ -2064,6 +2104,7 @@ function AnswerBook({ entries, filter, onFilter }: { entries: Entry[]; filter: s
   const boards = BOARDS.filter((b) => answers.some((a) => a.entry.board === b.key));
   const active = filter && boards.some((b) => b.key === filter) ? filter : null;
   const shown = active ? answers.filter((a) => a.entry.board === active) : answers;
+  const redone = answers.filter((a) => a.redos.length > 0).length;
   const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
   const on = { background: BLUE_MAIN.bg, borderColor: BLUE_MAIN.accent, color: BLUE_MAIN.text };
   return (
@@ -2078,10 +2119,188 @@ function AnswerBook({ entries, filter, onFilter }: { entries: Entry[]; filter: s
           </button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">每张卡先给那份批改的一句话心法，点标题看完整批改。</p>
+      <p className="text-sm text-muted-foreground">
+        每张卡先给那份批改的一句话心法，点标题看完整批改。想练表达就点「遮住再答一遍」：只留题目重写，写完再对照。
+        {redone > 0 && ` ${answers.length} 道里重做过 ${redone} 道。`}
+      </p>
       {shown.map((a) => (
-        <AnswerCard key={a.entry.id} a={a} open={openId === a.entry.id} onToggle={() => setOpenId(openId === a.entry.id ? null : a.entry.id)} />
+        <AnswerCard
+          key={a.entry.id}
+          a={a}
+          open={openId === a.entry.id}
+          onToggle={() => setOpenId(openId === a.entry.id ? null : a.entry.id)}
+          onRedo={() => onRedo(a.entry.id)}
+        />
       ))}
+    </div>
+  );
+}
+
+/**
+ * 重做草稿存在这台设备的 localStorage 里（key 带条目 id）。
+ * ⚠️ 不能只放组件 state：云同步拉到新数据会 `key={syncTick}` 整个视图重挂，
+ *   一段写了十分钟的回答就没了；刷新、误触后退也一样。提交后清掉。
+ * ⚠️ 草稿**不进云端**（没提交的半成品没必要跨设备），提交的那一版才写进 meta.redo。
+ */
+const redoDraftKey = (id: string) => `pwt-redo-draft:${id}`;
+function readRedoDraft(id: string): string {
+  try {
+    return localStorage.getItem(redoDraftKey(id)) ?? "";
+  } catch {
+    return "";
+  }
+}
+function writeRedoDraft(id: string, v: string) {
+  try {
+    if (v) localStorage.setItem(redoDraftKey(id), v);
+    else localStorage.removeItem(redoDraftKey(id));
+  } catch {
+    /* 存不下（隐私模式／配额满）就只留在内存里，不影响她继续写 */
+  }
+}
+
+/**
+ * 遮住重做（`#/study-log/redo/<条目id>[/done]`，2026-12-23）。
+ *
+ * 两个阶段，**阶段在 URL 里**（铁律 3，刷新不丢）：
+ *  - 写：左边题目（条目正文原样），右边输入框；当时的回答、批改、示范改写一概不出现。
+ *  - 对照（`/done`）：左边这次写的，右边当时的整份批改。
+ *
+ * ⚠️ 「题目」＝条目的 body 原样。各板块的题目小节名并不统一（今天的题／轮到你／今天的思考题／
+ *   没有小节名），所以**不去抽「题目那一节」**——抽错了就是她对着半道题答。
+ * ⚠️ 顶层组件（含 textarea，嵌进 Page 会每敲一字失焦）。调用方用 `key={条目id}` 保证换题时草稿重读。
+ * ⚠️ 调用方必须等库读完才渲染它（草稿只取一次初值，同全站草稿型输入那条规矩）。
+ */
+function RedoPage({
+  a,
+  done,
+  onSave,
+  onAgain,
+  onBack,
+}: {
+  a: Answer;
+  done: boolean;
+  onSave: (text: string) => void;
+  onAgain: () => void;
+  onBack: () => void;
+}) {
+  const [term, setTerm] = useState<string | null>(null);
+  const [draft, setDraft] = useState(() => readRedoDraft(a.entry.id));
+  const cfg = BOARDS.find((b) => b.key === a.entry.board);
+  const pal = cfg?.c ?? BLUE_MAIN;
+  const last = a.redos.length > 0 ? a.redos[a.redos.length - 1] : null;
+  // 带着 /done 进来但一版都没有（手敲的 URL）⇒ 当成还没写
+  const compare = done && last !== null;
+  const label = "mb-1.5 text-xs font-medium";
+  const body = cn("whitespace-pre-wrap text-foreground/90", READ_BODY);
+
+  function submit() {
+    const v = draft.trim();
+    if (!v) return;
+    writeRedoDraft(a.entry.id, "");
+    setDraft("");
+    setTerm(null);
+    onSave(v);
+  }
+
+  const gloss =
+    term && a.glossary[term] ? (
+      <div className={cn("mt-2 rounded-md border p-2.5", READ_BODY)} style={{ borderColor: pal.accent + "55", background: pal.accent + "0e" }}>
+        <p className="mb-1 font-medium" style={{ color: pal.accent }}>{term}</p>
+        <p className="whitespace-pre-wrap text-foreground/85">{a.glossary[term]}</p>
+      </div>
+    ) : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-xs" style={{ background: pal.accent + "22", color: pal.sub }}>
+          {cfg?.name ?? a.entry.board}
+          {a.entry.kind ? ` · ${a.entry.kind}` : ""}
+        </span>
+        <span className={cn(READ_TITLE, "order-last min-w-[7rem] flex-1 basis-full sm:order-none sm:basis-0")}>{a.entry.title ?? "（无标题）"}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {a.entry.entry_date}
+          {a.grade && <span>当时 {a.grade}</span>}
+        </span>
+      </div>
+
+      {compare && last ? (
+        <div className={cn(TWO_COL, "items-start gap-4")}>
+          <div className={cn(CARD, "min-w-0")}>
+            <p className={label} style={{ color: pal.accent }}>这次写的 · {last.on}</p>
+            <p className={body}>{last.text}</p>
+            {last.fb && (
+              <div className="mt-3 rounded-lg border-l-4 p-3" style={{ borderColor: pal.accent, background: pal.accent + "0e" }}>
+                <p className={label} style={{ color: pal.accent }}>Claude 的点评</p>
+                <p className={body}>
+                  <RichText text={last.fb} accent={pal.accent} term={term} setTerm={setTerm} />
+                </p>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button onClick={onBack} className="rounded-md px-3 py-1.5 text-sm text-primary-foreground" style={{ background: pal.accent }}>
+                回答案集
+              </button>
+              <button onClick={onAgain} className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent">
+                再答一遍
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">想让 Claude 批这一版：跟他说「批一下我重做的这道」就行，这里写的他读得到。</p>
+          </div>
+          <div className={cn(CARD, "min-w-0")}>
+            <p className={label} style={{ color: pal.accent }}>当时的回答和批改{a.grade ? ` · ${a.grade}` : ""}</p>
+            <p className={body}>
+              <RichText text={a.homework} accent={pal.accent} term={term} setTerm={setTerm} />
+            </p>
+            {gloss}
+          </div>
+        </div>
+      ) : (
+        <div className={cn(TWO_COL, "items-start gap-4")}>
+          <div className={cn(CARD, "min-w-0")}>
+            <p className={label} style={{ color: pal.accent }}>题目和当时的材料</p>
+            {a.entry.body ? (
+              <p className={body}>
+                <RichText text={a.entry.body} accent={pal.accent} term={term} setTerm={setTerm} />
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">这条没有正文，照标题答。</p>
+            )}
+            {gloss}
+          </div>
+          {/* 宽屏：输入框吸在右栏顶上，左边题目再长也不用来回滚；窄屏：排在题目下面 */}
+          <div className={cn(CARD, "min-w-0 lg:sticky lg:top-4")}>
+            <p className={label} style={{ color: pal.accent }}>再答一遍</p>
+            <p className="mb-2 text-sm text-muted-foreground">
+              当时的回答、批改和示范改写都先遮着，写完再对照。
+              {last && ` 这道重做过 ${a.redos.length} 次，最近 ${last.on}。`}
+            </p>
+            <textarea
+              rows={12}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                writeRedoDraft(a.entry.id, e.target.value);
+              }}
+              placeholder="不翻旧答案，按现在的理解重新写一遍…"
+              className={cn("w-full resize-y rounded-lg border p-2.5 outline-none", READ_BODY)}
+              style={{ borderColor: pal.accent + "66", background: pal.accent + "08" }}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                onClick={submit}
+                disabled={!draft.trim()}
+                className="rounded-md px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-40"
+                style={{ background: pal.accent }}
+              >
+                写完了，对照
+              </button>
+              <span className="text-xs text-muted-foreground">草稿自动存在这台设备上，刷新不丢</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2099,6 +2318,8 @@ function Page() {
   const board = BOARD_KEYS.includes(sub[0]) ? (sub[0] as Board) : null;
   // 答案集不是板块（不进 BOARD_KEYS / Board 类型），单独一个子路径：#/study-log/answers[/<板块>]
   const isAnswers = sub[0] === "answers";
+  // 遮住重做：#/study-log/redo/<条目id>[/done]，同样不是板块
+  const isRedo = sub[0] === "redo";
 
   const setBoard = useCallback(
     (b: Board | null) => nav(b ? [b] : []),
@@ -2123,6 +2344,8 @@ function Page() {
   const wordDue = dueWords(all, rvToday).length;
   // 答案集入口上的数字：被批改过的条目数（单一来源 listAnswers，别在这儿另数一遍）
   const answerCount = listAnswers(all).length;
+  // 重做的是哪一道：只能是「有批改」的条目（没批改就没有可对照的东西）
+  const redoAnswer = isRedo ? (listAnswers(all).find((a) => a.entry.id === sub[1]) ?? null) : null;
 
   async function addLearning(kind: string, title: string, body: string) {
     const e = await createEntry({ board: board!, kind, entry_date: todayStr(), title, body });
@@ -2179,8 +2402,13 @@ function Page() {
             <ArrowLeft className="size-4" /> 日日学
           </button>
         )}
-        <h1 className="shrink-0 text-2xl font-semibold" style={{ color: isAnswers ? BLUE_MAIN.text : cfg?.c.text }}>
-          {isAnswers ? "答案集" : cfg ? cfg.name : "日日学"}
+        {isRedo && (
+          <button onClick={() => nav(["answers"])} className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" /> 答案集
+          </button>
+        )}
+        <h1 className="shrink-0 text-2xl font-semibold" style={{ color: isAnswers || isRedo ? BLUE_MAIN.text : cfg?.c.text }}>
+          {isRedo ? "遮住重做" : isAnswers ? "答案集" : cfg ? cfg.name : "日日学"}
         </h1>
         {isAnswers && <span className="hidden text-sm text-muted-foreground sm:inline">批改过的作业都在这里，面试前翻这一页</span>}
         {/* hint 是一次性的说明，手机上让位给标题和进度环 */}
@@ -2201,7 +2429,7 @@ function Page() {
             </span>
           </span>
         )}
-        {!board && !isAnswers && (
+        {!board && !isAnswers && !isRedo && (
           <span className="ml-auto flex flex-wrap items-center gap-2">
           {answerCount > 0 && (
             <button
@@ -2230,13 +2458,37 @@ function Page() {
         )}
       </div>
 
-      {!board && !isAnswers && <Landing entries={all} onOpen={setBoard} />}
+      {!board && !isAnswers && !isRedo && <Landing entries={all} onOpen={setBoard} />}
 
       {isAnswers &&
         (loaded ? (
-          <AnswerBook entries={all} filter={sub[1] ?? null} onFilter={(b) => nav(b ? ["answers", b] : ["answers"])} />
+          <AnswerBook
+            entries={all}
+            filter={sub[1] ?? null}
+            onFilter={(b) => nav(b ? ["answers", b] : ["answers"])}
+            onRedo={(id) => nav(["redo", id])}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">加载中…</p>
+        ))}
+
+      {isRedo &&
+        (!loaded ? (
+          <p className="text-sm text-muted-foreground">加载中…</p>
+        ) : redoAnswer ? (
+          <RedoPage
+            key={redoAnswer.entry.id}
+            a={redoAnswer}
+            done={sub[2] === "done"}
+            onSave={(text) => {
+              patchEntry(redoAnswer.entry.id, redoPatch(redoAnswer.entry, text, todayStr()));
+              nav(["redo", redoAnswer.entry.id, "done"]);
+            }}
+            onAgain={() => nav(["redo", redoAnswer.entry.id])}
+            onBack={() => nav(["answers"])}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">这条还没有批改过的作业，没法重做。回答案集挑一道。</p>
         ))}
 
       {board === "review" && (
