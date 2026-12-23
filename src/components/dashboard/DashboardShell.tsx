@@ -13,7 +13,7 @@ import {
   matchesDay,
   setPeriodOn,
 } from "@/modules/study-plan/data";
-import { ACCEPTANCE_DATE } from "@/modules/study-plan/seed";
+import { LINE_TARGETS } from "@/modules/study-plan/seed";
 import {
   buildPlanLines,
   buildPmLine,
@@ -29,6 +29,17 @@ import { listAllEntries } from "@/modules/study-log/data";
 import { entryDone } from "@/modules/study-log";
 import { buildComeback, isAway, lastActiveBefore, tableTouches, type ComebackRow, type Touch } from "./comeback";
 import { DORMANT_DAYS, DORMANT_LABEL, dormantKeys, type DormantKey } from "./dormant";
+import {
+  GOAL_LINES,
+  defaultGoals,
+  getGoals,
+  saveGoals,
+  setGoalsFolded,
+  validWeight,
+  weightTarget,
+  type GoalLine,
+  type Goals,
+} from "./goals";
 
 interface Props {
   onOpenModule: (id: string) => void;
@@ -54,7 +65,7 @@ const DAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
 
 /** 总览：今日各模块完成度（顶排，点进对应模块）+ 本周时间轴完成柱 + 最近七天体重趋势。
  *  2026-07-28 去掉了下面那排模块入口摘要卡（跟侧栏重复）。 */
-const WEIGHT_GOAL = 58; // 12/27 减重验收目标（kg）
+// 体重目标、验收日原来写死在这儿和 seed.ts；2026-12-23 起她自己能改，见 goals.ts
 
 /** 「这台设备上次算出来今天是回来模式」的渲染提示（值＝那天的日期）。
  *  ⚠️ 只用来决定数据读完之前画哪种骨架，免得先闪一下完整总览再换成三件事；
@@ -118,6 +129,66 @@ function ComebackCard({ rows, onShowFull }: { rows: ComebackRow[]; onShowFull: (
   );
 }
 
+/**
+ * 「定下一个目标」的小表单（2026-12-23）：到哪天、三条线各到哪、体重到多少。
+ * ⚠️ 顶层组件（一排输入框，嵌进 DashboardShell 会每敲一字失焦）。
+ * ⚠️ 草稿型：初值只取一次，所以调用方必须等 goals 读完才渲染它。
+ * ⚠️ 上一个目标已经过期时日期框留空——预填一个过期日期等于让她先删再填。
+ */
+function GoalEditor({
+  goals,
+  today,
+  onSave,
+  onCancel,
+}: {
+  goals: Goals;
+  today: string;
+  onSave: (g: Pick<Goals, "date" | "weight" | "targets">) => void;
+  onCancel: () => void;
+}) {
+  const [date, setDate] = useState(goals.date > today ? goals.date : "");
+  const [weight, setWeight] = useState(String(goals.weight));
+  const [targets, setTargets] = useState<Record<GoalLine, string>>(goals.targets);
+  const w = Number(weight);
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today;
+  const ok = dateOk && validWeight(w) && GOAL_LINES.every((k) => targets[k].trim());
+  const field = "h-8 w-full rounded-md border bg-card px-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/40";
+  const label = "mb-1 block text-xs text-muted-foreground";
+  return (
+    <div className={cn("mb-3", SUBCARD)}>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-5">
+        <label>
+          <span className={label}>到哪天</span>
+          <input type="date" min={addDays(today, 1)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+        </label>
+        {GOAL_LINES.map((k) => (
+          <label key={k}>
+            <span className={label}>{LINE_TARGETS.find((l) => l.key === k)?.name ?? k}　到那天要到哪</span>
+            <input value={targets[k]} onChange={(e) => setTargets((t) => ({ ...t, [k]: e.target.value }))} className={field} />
+          </label>
+        ))}
+        <label>
+          <span className={label}>体重　到多少 kg</span>
+          <input type="number" step="0.5" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} className={field} />
+        </label>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => onSave({ date, weight: w, targets })}
+          disabled={!ok}
+          className="shrink-0 rounded-md bg-primary px-3 py-1 text-xs text-primary-foreground disabled:opacity-40"
+        >
+          定了
+        </button>
+        <button onClick={onCancel} className="shrink-0 rounded-md border bg-card px-3 py-1 text-xs hover:bg-accent">
+          取消
+        </button>
+        <span className="text-xs text-muted-foreground">{dateOk ? "只换这张卡和体重曲线上的目标，记录都不动" : "日期要选今天之后的一天"}</span>
+      </div>
+    </div>
+  );
+}
+
 export function DashboardShell({ onOpenModule }: Props) {
   // 总览的三档显示，都是换页级的状态 ⇒ 进 hash，刷新不丢：
   //   #/dashboard       默认：回来模式时只有三件事；平常＝总览，休眠的几块收着
@@ -145,6 +216,9 @@ export function DashboardShell({ onOpenModule }: Props) {
   const [periodOn, setPeriodState] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
   const [weightLog, setWeightLog] = useState<Record<string, DayWeight>>({});
+  // 四条线的目标（到哪天、各到哪）。null＝还没读完：这期间不显示倒计时，免得先闪一下默认的旧日期
+  const [goals, setGoals] = useState<Goals | null>(null);
+  const [editingGoal, setEditingGoal] = useState(false);
   const today = todayStr();
   const yesterday = addDays(today, -1);
   // 两格：前晚睡前（**昨天**的 pm）· 今晨空腹（今天的 am），跟饮食页同一个口径
@@ -156,6 +230,7 @@ export function DashboardShell({ onOpenModule }: Props) {
 
   useEffect(() => {
     getPeriodOn().then(setPeriodState).catch(() => {});
+    getGoals().then(setGoals).catch(() => setGoals(defaultGoals()));
     getWeightLog().then((w) => {
       setWeightLog(w);
       setWLastPm(w[yesterday]?.pm != null ? String(w[yesterday].pm) : "");
@@ -315,6 +390,24 @@ export function DashboardShell({ onOpenModule }: Props) {
     const ds = Object.keys(weightLog).filter((d) => weightLog[d]?.am != null).sort();
     return ds.length ? (weightLog[ds[ds.length - 1]].am as number) : null;
   })();
+
+  const g = goals ?? defaultGoals();
+  const weightGoal = g.weight;
+  const goalMd = g.date.slice(5).replace("-", "/");
+  /** 距验收日还有几天；负数＝已经过了 */
+  const daysLeft = daysToAcceptance(today, g.date);
+  const smallBtn = "shrink-0 rounded-md border px-2.5 py-1 text-xs transition-colors hover:bg-accent";
+  const primaryBtn = "shrink-0 rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground";
+
+  async function saveGoal(next: Pick<Goals, "date" | "weight" | "targets">) {
+    setGoals({ ...next, folded: false });
+    setEditingGoal(false);
+    await saveGoals(next);
+  }
+  async function foldGoal(on: boolean) {
+    setGoals({ ...g, folded: on });
+    await setGoalsFolded(on ? g.date : null);
+  }
 
   const s = stats;
   const cb = s?.comeback ?? null;
@@ -480,7 +573,9 @@ export function DashboardShell({ onOpenModule }: Props) {
       <div className={cn("mb-6", CARD)}>
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-sm font-medium">最近七天体重趋势</h2>
-          <span className="text-xs text-muted-foreground">目标 12/27 ≤ {WEIGHT_GOAL}kg</span>
+          <span className="text-xs text-muted-foreground">
+            目标{daysLeft >= 0 ? ` ${goalMd}` : ""} ≤ {weightGoal}kg
+          </span>
           {/* 口径跟饮食页统一（2026-07-29）：前晚睡前 → 今晨空腹，这两个数的差＝一夜的变化。
               只有两格是对的：她睡前不开界面，睡前体重第二天早上当「前晚」一起补。 */}
           <label className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
@@ -513,7 +608,7 @@ export function DashboardShell({ onOpenModule }: Props) {
             const line = wPts
               .map((p, k) => `${k === 0 ? "M" : "L"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`)
               .join(" ");
-            const goalInRange = WEIGHT_GOAL >= yMin && WEIGHT_GOAL <= yMax;
+            const goalInRange = weightGoal >= yMin && weightGoal <= yMax;
             const last = wPts[wPts.length - 1];
             const first = wPts[0];
             const delta = wPts.length > 1 ? last.v - first.v : 0;
@@ -521,7 +616,7 @@ export function DashboardShell({ onOpenModule }: Props) {
               <div>
                 <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 130 }} preserveAspectRatio="none">
                   {goalInRange && (
-                    <line x1={padX} y1={y(WEIGHT_GOAL)} x2={W - padX} y2={y(WEIGHT_GOAL)}
+                    <line x1={padX} y1={y(weightGoal)} x2={W - padX} y2={y(weightGoal)}
                       stroke="#1D9E75" strokeWidth={1} strokeDasharray="4 4" />
                   )}
                   <path d={line} fill="none" stroke="#378ADD" strokeWidth={2}
@@ -540,7 +635,7 @@ export function DashboardShell({ onOpenModule }: Props) {
                 <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
                   <span>
                     最新 <b className="text-foreground">{last.v}kg</b>
-                    {last.v > WEIGHT_GOAL ? `（离目标 ${(last.v - WEIGHT_GOAL).toFixed(1)}）` : "（已达标 🎉）"}
+                    {last.v > weightGoal ? `（离目标 ${(last.v - weightGoal).toFixed(1)}）` : "（已达标 🎉）"}
                   </span>
                   {wPts.length > 1 && (
                     <span>
@@ -550,7 +645,7 @@ export function DashboardShell({ onOpenModule }: Props) {
                       </b>
                     </span>
                   )}
-                  {!goalInRange && <span>目标线 {WEIGHT_GOAL}kg 不在这七天的范围内</span>}
+                  {!goalInRange && <span>目标线 {weightGoal}kg 不在这七天的范围内</span>}
                 </div>
               </div>
             );
@@ -563,20 +658,59 @@ export function DashboardShell({ onOpenModule }: Props) {
           整页由此读出一条缩放递进：顶排＝**今天**做了没有 → 本周柱＝**这周**漏了什么
           → 这里＝**到验收日**能不能到。原来缺的正是最后这一层。
           ⚠️ 为什么没有进度条/百分比、每一格的数据从哪来，全在 `fourLines.ts` 顶部注释里。 */}
-      <div className={cn("mb-6", CARD)}>
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      {/* 目标到期（2026-12-23）：过了验收日不再倒数成负数，给两个出口——定下一个／先收起来。
+          收起来＝整张卡缩成一行；定了新日期自动展开（goal:folded 记的是被收起的那个日期）。 */}
+      {goals && daysLeft < 0 && goals.folded && !editingGoal ? (
+        <div className={cn("mb-6 flex flex-wrap items-center gap-x-3 gap-y-1.5", CARD)}>
           <h2 className="text-sm font-medium">四条线</h2>
-          <span className="text-xs text-muted-foreground">
-            距 {ACCEPTANCE_DATE.slice(5).replace("-", "/")} 还有{" "}
-            <b className="text-foreground">{daysToAcceptance(today, ACCEPTANCE_DATE)}</b> 天
+          <span className="min-w-[8rem] flex-1 text-xs text-muted-foreground">{goalMd} 的目标到期了，先收着。</span>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <button onClick={() => setEditingGoal(true)} className={primaryBtn}>
+              定下一个目标
+            </button>
+            <button onClick={() => void foldGoal(false)} className={smallBtn}>
+              展开
+            </button>
           </span>
+        </div>
+      ) : (
+      <div className={cn("mb-6", CARD)}>
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h2 className="text-sm font-medium">四条线</h2>
+          {goals &&
+            (daysLeft > 0 ? (
+              <span className="text-xs text-muted-foreground">
+                距 {goalMd} 还有 <b className="text-foreground">{daysLeft}</b> 天
+              </span>
+            ) : daysLeft === 0 ? (
+              <span className="text-xs text-foreground">今天就是 {goalMd}，定的日子到了</span>
+            ) : (
+              <span className="text-xs text-foreground">{goalMd} 的目标到期了</span>
+            ))}
+          {goals &&
+            !editingGoal &&
+            (daysLeft < 0 ? (
+              <>
+                <button onClick={() => setEditingGoal(true)} className={primaryBtn}>
+                  定下一个目标
+                </button>
+                <button onClick={() => void foldGoal(true)} className={smallBtn}>
+                  先收起来
+                </button>
+              </>
+            ) : (
+              <button onClick={() => setEditingGoal(true)} className="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                改目标
+              </button>
+            ))}
           <span className="ml-auto text-xs text-muted-foreground">
             第二行是自动算的；第一行是你自己写的进度笔记，原样显示
           </span>
         </div>
+        {editingGoal && goals && <GoalEditor goals={goals} today={today} onSave={(n) => void saveGoal(n)} onCancel={() => setEditingGoal(false)} />}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {s
-            ? [...s.planLines, buildWeightLine(lastAm, WEIGHT_GOAL)].map((l) => (
+            ? [...s.planLines, buildWeightLine(lastAm, weightGoal)].map((l) => (
                 <button
                   key={l.key}
                   onClick={() => onOpenModule(l.moduleId)}
@@ -601,7 +735,10 @@ export function DashboardShell({ onOpenModule }: Props) {
                   <div className={cn("text-xs", l.warn ? "text-amber-600" : "text-muted-foreground")}>
                     {l.status}
                   </div>
-                  <div className="mt-auto pt-1 text-xs text-muted-foreground">{l.target}</div>
+                  {/* 第三行的目标走 goals（她自己定的），不直接用 fourLines 带出来的 seed 默认值 */}
+                  <div className="mt-auto pt-1 text-xs text-muted-foreground">
+                    {l.key === "weight" ? weightTarget(weightGoal) : g.targets[l.key]}
+                  </div>
                 </button>
               ))
             : Array.from({ length: 4 }).map((_, i) => (
@@ -611,6 +748,7 @@ export function DashboardShell({ onOpenModule }: Props) {
               ))}
         </div>
       </div>
+      )}
 
         </>
       )}
