@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import { addDays, daysBetween, toDateStr } from "@/lib/dates";
 import type { Entry } from "@/modules/study-log/data";
 import { reviewQueue } from "@/modules/study-log/review";
-import { QUADRANTS, type Todo } from "@/modules/todo/data";
+import { QUADRANTS, STALE_TODO_DAYS, isStaleTodo, type Todo } from "@/modules/todo/data";
 
 /**
  * 「回来模式」的数据层（2026-12-22）。
@@ -189,7 +189,10 @@ export function buildComeback(
   const mine = todos.filter((t) => t.source !== "study");
   const doneToday = mine.filter((t) => t.done && localDate(t.done_at) === today).length;
   const rank = (t: Todo) => (t.due_date && t.due_date <= today ? 0 : 1) * 10 + QUADRANTS.findIndex((x) => x.key === t.quadrant);
-  const top = mine.filter((t) => !t.done).sort((a, b) => rank(a) - rank(b) || a.sort_order - b.sort_order)[0];
+  // 放久了的（isStaleTodo）不拿来当「今天做一件」——回来第一天递给她一条五个月前的旧账，等于劝退。
+  // 但如果手上只剩这种，就把「分一下」本身当成那件事：三个按钮点完就算。
+  const staleN = mine.filter((t) => isStaleTodo(t, today)).length;
+  const top = mine.filter((t) => !t.done && !isStaleTodo(t, today)).sort((a, b) => rank(a) - rank(b) || a.sort_order - b.sort_order)[0];
   const todo: ComebackRow =
     doneToday > 0
       ? { key: "todo", label: "待办", state: "done", text: `今天做完了 ${doneToday} 件`, sub: "", hash: null }
@@ -202,7 +205,9 @@ export function buildComeback(
             sub: top.due_date && top.due_date <= today ? "标了今天" : (QUADRANTS.find((x) => x.key === top.quadrant)?.name ?? ""),
             hash: "/todo",
           }
-        : { key: "todo", label: "待办", state: "none", text: "没有待办", sub: "", hash: null };
+        : staleN > 0
+          ? { key: "todo", label: "待办", state: "pending", text: "分一下放久了的待办", sub: `${staleN} 条放了 ${STALE_TODO_DAYS} 天以上：还要做／改天／不做了`, hash: "/todo" }
+          : { key: "todo", label: "待办", state: "none", text: "没有待办", sub: "", hash: null };
 
   const rows = [learn, review, todo];
   return rows.some((r) => r.state !== "none") ? rows : null;

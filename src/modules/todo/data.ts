@@ -1,4 +1,5 @@
 import { getDb, newRecordFields, nowIso } from "@/lib/db";
+import { addDays } from "@/lib/dates";
 
 /** 四象限：iu=重要紧急 in=重要不紧急 nu=紧急不重要 nn=不紧急不重要 */
 export type Quadrant = "iu" | "in" | "nu" | "nn";
@@ -24,13 +25,15 @@ export interface Todo {
   due_date: string | null;
   sort_order: number;
   created_at: string;
+  /** 最后一次被改动的时间（改名／换象限／标今天／改期／「还要做」都会刷新）——`isStaleTodo` 靠它判断放了多久 */
+  updated_at?: string | null;
 }
 
 /** 未完成在前（按 sort_order），已完成在后（最近完成的在前） */
 export async function listTodos(): Promise<Todo[]> {
   const db = await getDb();
   return db.select<Todo[]>(
-    `SELECT id, title, detail, source, done, done_at, quadrant, due_date, sort_order, created_at
+    `SELECT id, title, detail, source, done, done_at, quadrant, due_date, sort_order, created_at, updated_at
      FROM todos WHERE deleted_at IS NULL
      ORDER BY done, CASE WHEN done = 0 THEN sort_order ELSE 0 END, done_at DESC`,
   );
@@ -70,6 +73,7 @@ export async function createTodo(
     due_date: dueDate,
     sort_order: sortOrder,
     created_at: f.created_at,
+    updated_at: f.updated_at,
   };
 }
 
@@ -100,6 +104,42 @@ export async function createTodoIfMissing(
 /** 过期的学习类待办（不顺延）：昨天的学习任务不进今天的任何视图，今天有今天的 */
 export function isStaleStudyTodo(t: Todo, today: string): boolean {
   return t.source === "study" && !t.done && !!t.due_date && t.due_date < today;
+}
+
+/** 多少天没动算「放久了」 */
+export const STALE_TODO_DAYS = 30;
+
+/**
+ * 放久了的待办（2026-12-23）：没做完、且 `STALE_TODO_DAYS` 天以上没人碰过。
+ *
+ * **为什么要有**：12/23 查到 6 条在列的待办里 4 条是 7–8 月建的、9/20 之后再没动过。
+ * 它们天天排在列表最上面，真正在做的两条反而被淹掉；回来模式的「做一件待办」也是从这份清单里挑。
+ * 放久了的不删、不催，只是**从「正在进行」里挪出去**，收到待办页顶上一行，等她逐条发落
+ * （还要做／改到某天／不做了）。和「收起休眠模块」同一个思路。
+ *
+ * 「最后动它」＝ `updated_at` 和 `due_date` 里更晚的那个：
+ *  · 排到将来某天的不算放久了（日子还没到）；
+ *  · 到期那天起再放 30 天才算——否则提前两个月排好的事，到日子当天就被判成陈年旧账。
+ *
+ * ⚠️⚠️ **这是「今天要做」口径的一部分**：待办页、总览顶排、时间轴工作域、日程周视图、回来模式
+ *   五处都要一起滤（都挂在 `!isStaleStudyTodo(...)` 旁边）。漏一处就是「待办页说今天 0 件、
+ *   总览说今天 2 件」。新增一个读待办的地方时记得带上它。
+ * ⚠️ 只看 todos 这一行自己的 `updated_at`：给它写「实际做了什么」、点「今天做不了」
+ *   存在 plan_notes / plan_checks 里，**不会**刷新它。一条天天记进度却始终没做完的待办
+ *   30 天后也会被收起来——她点一下「还要做」就回来，不值得为此把三张表连起来算。
+ * ⚠️ Claude 直接 PATCH 云端 todos 时会刷新 `updated_at` ⇒ 等于替她点了「还要做」。
+ */
+export function isStaleTodo(t: Todo, today: string): boolean {
+  if (t.done || t.source === "study") return false;
+  const touched = (t.updated_at ?? t.created_at ?? "").slice(0, 10);
+  const last = t.due_date && t.due_date > touched ? t.due_date : touched;
+  return last !== "" && last <= addDays(today, -STALE_TODO_DAYS);
+}
+
+/** 「还要做」：只刷新 updated_at，别的不动 ⇒ 这条回到正在进行的列表，30 天内不再被收起 */
+export async function touchTodo(id: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE todos SET updated_at = $1 WHERE id = $2", [nowIso(), id]);
 }
 
 /**

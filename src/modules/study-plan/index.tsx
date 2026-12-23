@@ -48,7 +48,7 @@ import {
   type PlanItem,
   type Track,
 } from "./data";
-import { createTodo, isStaleStudyTodo, listTodos, todosOnDate, toggleTodo, type Todo } from "../todo/data";
+import { createTodo, isStaleStudyTodo, isStaleTodo, listTodos, todosOnDate, toggleTodo, type Todo } from "../todo/data";
 // 三餐互通（2026-09-20）：全天轴上的三餐卡显示饮食模块填的内容，只读——填写去饮食页
 import { getMeals } from "../supplement/data";
 // 日日学进展摘要：逻辑写在数据主人那边（study-log），这里只调用——跨模块引用不复印
@@ -1035,7 +1035,7 @@ function Page() {
   );
   /** 工作待办（滤掉学习类）全集——「本周」视图按天分配时用，口径同日程周视图 */
   const workTodos = todos.filter(
-    (t) => !isStaleStudyTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
+    (t) => !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
   );
   /**
    * 工作域「今天该露面」的待办：未完成的（due≤今天，含逾期）+ **今天**完成的。
@@ -1049,7 +1049,7 @@ function Page() {
   function todaysWorkTodos(): Todo[] {
     return todos
       .filter(
-        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
+        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
       )
       .sort((a, b) => Number(!!a.done) - Number(!!b.done)); // 今天完成的沉到最下，不消失
   }

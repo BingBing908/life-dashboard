@@ -36,6 +36,9 @@ import {
   clearDone,
   createTodo,
   isStaleStudyTodo,
+  isStaleTodo,
+  STALE_TODO_DAYS,
+  touchTodo,
   deleteTodo,
   listTodos,
   QUADRANTS,
@@ -147,6 +150,77 @@ function FinishedRow({ todo, note, dateLabel, onClear, onDelete }: { todo: Todo;
   );
 }
 
+/**
+ * 放久了的待办的一行（2026-12-23）：标题 + 三个去向。
+ * ⚠️ 顶层组件（里面有日期输入框，嵌进 Page 会在重渲染时被卸载重挂）。
+ * ⚠️ 日期要**点「定了」才生效**，不能选了就走：桌面上手敲日期时，年份敲到一半（0002、0020…）
+ *   也是合法日期、也会触发 onChange，那样这条会带着一个公元 2 年的日期直接消失。
+ */
+function StaleRow({
+  todo,
+  today,
+  onKeep,
+  onMove,
+  onDrop,
+}: {
+  todo: Todo;
+  today: string;
+  onKeep: () => void;
+  onMove: (date: string) => void;
+  onDrop: () => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const [date, setDate] = useState("");
+  const touched = (todo.updated_at ?? todo.created_at ?? "").slice(0, 10);
+  const btn = "shrink-0 rounded-md border px-2.5 py-1 text-xs transition-colors";
+  return (
+    <div className="rounded-lg border bg-card px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="min-w-[8rem] flex-1 text-[15px]">{todo.title}</span>
+        <QuadrantTag q={todo.quadrant} />
+        <span className="shrink-0 text-[11px] text-muted-foreground">
+          {todo.created_at.slice(0, 10)} 建{touched && touched !== todo.created_at.slice(0, 10) ? ` · ${touched} 后没动过` : ""}
+        </span>
+      </div>
+      {(todo.detail ?? "").trim() && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{todo.detail}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button onClick={onKeep} className={cn(btn, "hover:bg-accent")} title="放回上面的列表">
+          还要做
+        </button>
+        {picking ? (
+          <>
+            <input
+              type="date"
+              autoFocus
+              min={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-7 shrink-0 rounded-md border bg-background px-2 text-xs outline-none focus:ring-1 focus:ring-primary/40"
+            />
+            <button
+              onClick={() => onMove(date)}
+              disabled={!date || date < today}
+              className={cn(btn, "bg-primary text-primary-foreground disabled:opacity-40")}
+            >
+              定了
+            </button>
+            <button onClick={() => setPicking(false)} className={cn(btn, "text-muted-foreground hover:bg-accent")}>
+              取消
+            </button>
+          </>
+        ) : (
+          <button onClick={() => setPicking(true)} className={cn(btn, "hover:bg-accent")} title="到那天它会自己出现在「今天」里">
+            改到某天
+          </button>
+        )}
+        <button onClick={onDrop} className={cn(btn, "text-muted-foreground hover:border-destructive hover:text-destructive")} title="从待办里拿掉">
+          不做了
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Card() {
   const [summary, setSummary] = useState<{
     today: number;
@@ -164,7 +238,7 @@ function Card() {
       ]);
       const today = todayStr();
       // 学习类过期不顺延（isStaleStudyTodo）：昨天的学习任务不再回到待做，今天有今天的
-      const pending = todos.filter((t) => !t.done && !isStaleStudyTodo(t, today) && t.source !== "study");
+      const pending = todos.filter((t) => !t.done && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study");
       setSummary({
         today: pending.filter((t) => t.due_date && t.due_date <= today).length,
         total: pending.length,
@@ -265,13 +339,16 @@ function Page() {
   const doneDate = (t: Todo) => (t.done_at ? t.done_at.slice(0, 10) : "");
   // 学习类过期不顺延（isStaleStudyTodo）+ 老复印件影子不显示（学习行现在直接引用计划数据）
   const pending = todos.filter((t) => !t.done && !isStaleStudyTodo(t, today) && !isStudyShadow(t));
+  // 放久了的（isStaleTodo）从「正在进行」里挪出去，收到列表上面那一行；筛选框的数和列表都只算 live
+  const stale = pending.filter((t) => isStaleTodo(t, today));
+  const live = pending.filter((t) => !isStaleTodo(t, today));
   const finished = todos.filter((t) => t.done);
   const finishedToday = finished.filter((t) => doneDate(t) === today); // 今天完成的：留在待办列表最下面
   const finishedHistory = finished.filter((t) => doneDate(t) !== today); // 今天以前完成的：收进历史已完成
 
   const match = (t: Todo) =>
     (!filterQ || t.quadrant === filterQ) && (!filterToday || isToday(t));
-  const pendingShown = pending.filter(match);
+  const pendingShown = live.filter(match);
   const finishedTodayShown = finishedToday.filter(match);
   const finishedHistoryShown = finishedHistory.filter(match);
 
@@ -327,6 +404,18 @@ function Page() {
     await updateTodoTitle(id, title);
   }
 
+  /** 放久了的 →「还要做」：刷新 updated_at，立刻回到上面的列表 */
+  async function handleKeep(id: string) {
+    patch(id, { updated_at: new Date().toISOString() });
+    await touchTodo(id);
+  }
+
+  /** 放久了的 →「改到某天」：到那天它自己出现在「今天」里（setTodoDueDate 顺带刷新 updated_at） */
+  async function handleMove(id: string, date: string) {
+    patch(id, { due_date: date, updated_at: new Date().toISOString() });
+    await setTodoDueDate(id, date);
+  }
+
   async function handleClearDone() {
     setTodos((ts) => ts.filter((t) => !t.done));
     await clearDone();
@@ -336,7 +425,7 @@ function Page() {
     {
       key: "all" as const,
       name: "全部",
-      count: pending.length,
+      count: live.length,
       style: null,
       active: !filterQ && !filterToday,
       onClick: () => {
@@ -347,7 +436,7 @@ function Page() {
     ...QUADRANTS.map((q) => ({
       key: q.key as Quadrant | "today" | "all",
       name: q.name,
-      count: pending.filter((t) => t.quadrant === q.key).length,
+      count: live.filter((t) => t.quadrant === q.key).length,
       style: Q_STYLE[q.key],
       active: filterQ === q.key,
       onClick: () => {
@@ -359,7 +448,7 @@ function Page() {
     {
       key: "today" as const,
       name: "今天",
-      count: pending.filter(isToday).length,
+      count: live.filter(isToday).length,
       style: null,
       active: filterToday,
       onClick: () => {
@@ -532,6 +621,25 @@ function Page() {
             </Button>
           </div>
 
+          {/* 放久了的：收成一行，不占上面的数、也不进下面的列表；点开逐条发落 */}
+          {stale.length > 0 && (
+            <div className="mb-4 rounded-lg border border-dashed bg-muted/40 px-3 py-2.5">
+              <Collapse title={`放了 ${STALE_TODO_DAYS} 天以上`} count={stale.length} hint="先收在这儿，不算进上面的数。点开逐条定：还要做／改到某天／不做了">
+                <div className="space-y-1.5">
+                  {stale.map((t) => (
+                    <StaleRow
+                      key={t.id}
+                      todo={t}
+                      today={today}
+                      onKeep={() => handleKeep(t.id)}
+                      onMove={(d) => handleMove(t.id, d)}
+                      onDrop={() => handleDelete(t.id)}
+                    />
+                  ))}
+                </div>
+              </Collapse>
+            </div>
+          )}
 
           {/* 列表 */}
           <div className="space-y-2">
@@ -614,7 +722,11 @@ function Page() {
 
           {pendingShown.length === 0 && finishedTodayShown.length === 0 && (
             <p className="py-6 text-sm text-muted-foreground">
-              {filterQ || filterToday ? "这个筛选下没有待办。" : "待办清空啦，想到什么先记进来。"}
+              {filterQ || filterToday
+                ? "这个筛选下没有待办。"
+                : stale.length > 0
+                  ? "眼下没有正在做的。上面收着的那几条有空分一下。"
+                  : "待办清空啦，想到什么先记进来。"}
             </p>
           )}
 
