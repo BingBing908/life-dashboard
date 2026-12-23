@@ -156,21 +156,25 @@ function GoalEditor({
   const label = "mb-1 block text-xs text-muted-foreground";
   return (
     <div className={cn("mb-3", SUBCARD)}>
-      <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-5">
+      {/* 两排：日期和体重是短的，放一排；三条线的目标是一句话，各占三分之一才放得下
+          （第一版五个挤一排，线上实看「3 月面试 · 把项目讲成 PM 的故事」只露出前七个字） */}
+      <div className="mb-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-[11rem_9rem]">
         <label>
           <span className={label}>到哪天</span>
           <input type="date" min={addDays(today, 1)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
         </label>
+        <label>
+          <span className={label}>体重　到多少 kg</span>
+          <input type="number" step="0.5" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} className={field} />
+        </label>
+      </div>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-3">
         {GOAL_LINES.map((k) => (
           <label key={k}>
             <span className={label}>{LINE_TARGETS.find((l) => l.key === k)?.name ?? k}　到那天要到哪</span>
             <input value={targets[k]} onChange={(e) => setTargets((t) => ({ ...t, [k]: e.target.value }))} className={field} />
           </label>
         ))}
-        <label>
-          <span className={label}>体重　到多少 kg</span>
-          <input type="number" step="0.5" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} className={field} />
-        </label>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <button
