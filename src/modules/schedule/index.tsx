@@ -221,7 +221,8 @@ function Page() {
             </span>
             <span className="text-sm tabular-nums text-muted-foreground">
               {md(weekStart)} – {md(addDays(weekStart, 6))}
-              {nextWeek && " · 按现在的安排排出来的样子，还没有打卡"}
+              {/* 这句别写长：375px 下它和日期范围要挤在一行里（第一版多 6 个字，折成了三行） */}
+              {nextWeek && " · 还没开始，按现在的安排排的"}
             </span>
           </div>
           <Timetable
