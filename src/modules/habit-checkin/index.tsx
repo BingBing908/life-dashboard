@@ -247,8 +247,9 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
 
       {weekly && (
         <div className="space-y-1">
-          {/* 表头：本周一~日 */}
-          <div className="flex items-center gap-1 pb-1">
+          {/* 表头：本周一~日。间距和右边两个占位必须跟下面每一行的「七格 + 两个图标」逐项对应，
+              否则星期字和格子对不齐 */}
+          <div className="flex items-center gap-0.5 pb-1 sm:gap-1">
             <span className="min-w-0 flex-1" />
             {weekDates.map((d, i) => (
               <span
@@ -261,7 +262,8 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
                 {DAY_LABELS[i]}
               </span>
             ))}
-            <span className="w-10" />
+            <span className="w-4 sm:w-5" />
+            <span className="w-4 sm:w-5" />
           </div>
           {habits.map((habit) => {
             const dates = checkins.get(habit.id) ?? new Set<string>();
@@ -272,13 +274,20 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
                 : new Set([1, 2, 3, 4, 5, 6, 7]);
             return (
               <div key={habit.id}>
-                <div className="group flex items-center gap-1">
+                {/* ⚠️ 名字别写回 `min-w-0 flex-1 truncate`（2026-12-24 修，这个病第五次）：
+                    那等于「名字可以缩到 0」，手机上四条「站立 N 次」全被截成「站…」分不出来。
+                    现在名字按自己的宽度占位（flex-auto），和七格摆不下一行时**七格整组换到下一行**
+                    （靠右，仍和表头对齐），名字完整留在上一行。
+                    手机上间距和图标各收一点（gap-0.5／w-4），四个字的名字正好还能留在一行里；
+                    格子本身不缩（28px 已经是手指能点准的下限）。 */}
+                <div className="group flex flex-wrap items-center gap-0.5 sm:gap-1">
                   <EditableText
                     value={habit.name}
                     onSave={(v) => handleRename(habit.id, v)}
-                    className="min-w-0 flex-1 truncate text-sm"
+                    className="flex-auto truncate text-sm"
                     inputClassName="flex-1 text-sm"
                   />
+                  <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
                   {weekDates.map((d, i) => {
                     const applies = habitOnDay(habit, i + 1);
                     const checked = dates.has(d);
@@ -312,7 +321,7 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
                   })}
                   <button
                     className={cn(
-                      "w-5 shrink-0",
+                      "w-4 shrink-0 sm:w-5",
                       editing ? "text-primary" : "text-muted-foreground hover:text-foreground",
                     )}
                     title="改重复星期"
@@ -321,12 +330,13 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
                     <Repeat className="size-3.5" />
                   </button>
                   <button
-                    className="invisible w-5 shrink-0 text-muted-foreground hover:text-destructive group-hover:visible"
+                    className="invisible w-4 shrink-0 text-muted-foreground hover:text-destructive group-hover:visible sm:w-5"
                     title="删除习惯"
                     onClick={() => handleDelete(habit.id)}
                   >
                     <Trash2 className="size-3.5" />
                   </button>
+                  </div>
                 </div>
                 {editing && (
                   <div className="mb-2 mt-1 flex flex-wrap items-center gap-1 pl-1">
