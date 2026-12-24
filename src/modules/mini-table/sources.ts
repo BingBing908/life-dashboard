@@ -1,7 +1,7 @@
 import { addDays, mondayOf, todayStr } from "@/lib/dates";
 import { dayCalories, getMeals, getWeightLog, listDrinks, listSnacks } from "../supplement/data";
-import { CLASS_SPORT_SPLIT, listCheckStatus, listItems, slotStartOf } from "../study-plan/data";
-import { listTodos } from "../todo/data";
+import { CLASS_SPORT_SPLIT, listCheckStatus, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
+import { listTodos, type Todo } from "../todo/data";
 import { listAllEntries, type Entry } from "../study-log/data";
 import { entryDone } from "../study-log";
 import { isGraduated, isReviewable, reviewStage } from "../study-log/review";
@@ -34,9 +34,113 @@ export interface TableSource {
   autoItems: string[];
   /** 算出 { [项目]: { [列id]: 值 } } */
   compute: (weekDates: string[]) => Promise<Record<string, Record<string, string>>>;
+  /**
+   * 月视图（2026-12-24）：每个自动行在 `dates` 里**每一天**的原始量（下标对齐 dates）。
+   * 周小结、整月小结都由 `summarizeDays` 从这些天里纯算——一个月只读一遍库。
+   * 没有这个函数的表不出「周｜月」切换。
+   */
+  daily?: (dates: string[]) => Promise<Record<string, DayStat[]>>;
+  /** 月视图：每个自动行怎么汇总；没列在这里的行月视图不显示 */
+  monthKinds?: Record<string, MonthKind>;
 }
 
+/** 某一行在某一天的原始量：n＝做了/记了几项，total＝当天一共几项（日日学），num＝一个读数（体重、热量） */
+export interface DayStat {
+  n?: number;
+  total?: number;
+  num?: number | null;
+}
+
+/**
+ * 一行在月视图里怎么汇总：
+ * · list ＝「4 天 · 9 项」（有几天做了、一共几项）
+ * · days ＝「记了 5 天」
+ * · ratio＝「看完 6/15」
+ * · avg  ＝「日均 1480 · 记了 5 天」（只平均记了的那几天）
+ * · span ＝「66.2 → 65.4（-0.8）」（这段日子里第一次和最后一次的读数）
+ */
+export type MonthKind = "list" | "days" | "ratio" | "avg" | "span";
+
 const DAY_COLS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/* ───── 时间轴周表的「某一天」：周视图和月视图共用（2026-12-24）─────
+ * 周表把一天完成的条目拼成一格文字，月表只数个数——**判断只写在这一处**。
+ * 这个项目里「同一套判断写两遍就会走偏」栽过好几次（课程/运动的分界就是为此抽的常量），
+ * 加月视图时别图省事再抄一份 compute。 */
+interface PlanCtx {
+  items: PlanItem[];
+  todos: Todo[];
+  logs: Entry[];
+}
+
+async function planCtx(): Promise<PlanCtx> {
+  return { items: await listItems(), todos: await listTodos(), logs: await listAllEntries() };
+}
+
+/** 某一天各条线点了「已完成」的条目标题（工作＝当天 done_at 的待办） */
+async function planDayTitles(ctx: PlanCtx, date: string): Promise<Record<string, string[]>> {
+  const status = await listCheckStatus(date);
+  const done = (...tracks: string[]) =>
+    ctx.items.filter((it) => tracks.includes(it.track) && status.get(it.id) === "done").map((it) => it.title);
+  /**
+   * 课程 / 运动都是 `track='sport'`，靠**开始时间**分开（2026-10-19 她点名拆的，
+   * 跟时间轴的 class / sport 两个域同一条界线）：早于 19:50 的是课程（周一声乐、周三太极），
+   * 不早于的是运动（训练热身+瑜伽）。⚠️ 分界点用共用常量 `CLASS_SPORT_SPLIT`，
+   * **别在这里写死 1190**——时间轴那边改了这边没跟就会出现「周表说上了课、时间轴说做了运动」。
+   */
+  const doneSport = (from: number, to: number) =>
+    ctx.items
+      .filter((it) => {
+        if (it.track !== "sport" || status.get(it.id) !== "done") return false;
+        const s = slotStartOf(it.time_slot);
+        return s >= from && s < to;
+      })
+      .map((it) => it.title);
+  return {
+    养生: done("wellness"),
+    英语: done("english"),
+    学习: done("cert", "ai"),
+    课程: doneSport(0, CLASS_SPORT_SPLIT),
+    运动: doneSport(CLASS_SPORT_SPLIT, 24 * 60),
+    阅读: done("reading"),
+    工作: ctx.todos.filter((t) => t.done && (t.done_at ?? "").slice(0, 10) === date).map((t) => t.title),
+  };
+}
+
+/** 某一天日日学各板块的「看完 / 总数」（只列当天有内容的板块） */
+function logDayCounts(logs: Entry[], date: string): { label: string; done: number; total: number }[] {
+  return LOG_BOARDS.map(([key, label]) => {
+    const day = logs.filter((e) => e.entry_date === date && e.board === key && e.kind !== "note");
+    return { label, done: day.filter(entryDone).length, total: day.length };
+  }).filter((b) => b.total > 0);
+}
+
+/**
+ * 月视图里的一格＝把一段日子汇总成一句。
+ * ⚠️ 没有记录就返回空串（界面显示「—」），**不要返回「0 天」「0%」**——
+ * 月视图是回头看做过什么，不是再列一遍没做的。
+ */
+export function summarizeDays(kind: MonthKind, days: DayStat[]): string {
+  if (kind === "list" || kind === "days") {
+    const on = days.filter((d) => (d.n ?? 0) > 0);
+    if (on.length === 0) return "";
+    if (kind === "days") return `记了 ${on.length} 天`;
+    return `${on.length} 天 · ${on.reduce((s, d) => s + (d.n ?? 0), 0)} 项`;
+  }
+  if (kind === "ratio") {
+    const total = days.reduce((s, d) => s + (d.total ?? 0), 0);
+    return total > 0 ? `看完 ${days.reduce((s, d) => s + (d.n ?? 0), 0)}/${total}` : "";
+  }
+  const nums = days.map((d) => d.num).filter((v): v is number => typeof v === "number" && v > 0);
+  if (nums.length === 0) return "";
+  if (kind === "avg") {
+    return `日均 ${Math.round(nums.reduce((s, v) => s + v, 0) / nums.length)} · 记了 ${nums.length} 天`;
+  }
+  // span：这段日子里第一次和最后一次的读数（体重）
+  if (nums.length === 1) return `${nums[0]}（只记了 1 天）`;
+  const diff = Math.round((nums[nums.length - 1] - nums[0]) * 100) / 100;
+  return `${nums[0]} → ${nums[nums.length - 1]}（${diff > 0 ? "+" : ""}${diff === 0 ? "持平" : diff}）`;
+}
 
 export const TABLE_SOURCES: Record<string, TableSource> = {
   // 三餐表格：早/午/晚 + 总卡路里 来自饮食（meal_log）；空腹/睡前体重手填
@@ -83,6 +187,33 @@ export const TABLE_SOURCES: Record<string, TableSource> = {
       }
       return res;
     },
+    monthKinds: {
+      空腹体重: "span", 早餐: "days", 午餐: "days", 晚餐: "days", "零食/饮品": "list", 总摄入卡路里: "avg", 睡前体重: "span",
+    },
+    async daily(dates) {
+      const res: Record<string, DayStat[]> = {
+        空腹体重: [], 早餐: [], 午餐: [], 晚餐: [], "零食/饮品": [], 总摄入卡路里: [], 睡前体重: [],
+      };
+      const weights = await getWeightLog();
+      // listDrinks/listSnacks 是「从某天起」，月末之后的在下面按天过滤掉
+      const drinks = await listDrinks(dates[0]);
+      const snacks = await listSnacks(dates[0]);
+      const has = (s: string | null) => ((s ?? "").trim() ? 1 : 0);
+      for (const date of dates) {
+        const meals = await getMeals(date);
+        const total = await dayCalories(date);
+        res.早餐.push({ n: has(meals.早.content) });
+        res.午餐.push({ n: has(meals.午.content) });
+        res.晚餐.push({ n: has(meals.晚.content) });
+        res["零食/饮品"].push({
+          n: drinks.filter((d) => d.date === date).length + snacks.filter((s) => s.date === date).length,
+        });
+        res.总摄入卡路里.push({ num: total || null });
+        res.空腹体重.push({ num: weights[date]?.am ?? null });
+        res.睡前体重.push({ num: weights[date]?.pm ?? null });
+      }
+      return res;
+    },
   },
   // 时间轴周表：六条线 = 当天时间轴里点了「已完成」的条目（运动表格已并入这里）
   // 养生/英语/学习/运动/阅读 走 plan_checks；工作走 todos（当天 done_at）；
@@ -91,53 +222,38 @@ export const TABLE_SOURCES: Record<string, TableSource> = {
     itemCol: "item",
     dayCols: DAY_COLS,
     autoItems: ["养生", "英语", "工作", "学习", "课程", "运动", "阅读", "日日学"],
+    monthKinds: {
+      养生: "list", 英语: "list", 日日学: "ratio", 工作: "list", 学习: "list", 课程: "list", 运动: "list", 阅读: "list",
+    },
     async compute(weekDates) {
-      const items = await listItems();
-      const todos = await listTodos();
-      const logs = await listAllEntries();
+      const ctx = await planCtx();
       const res: Record<string, Record<string, string>> = {
         养生: {}, 英语: {}, 工作: {}, 学习: {}, 课程: {}, 运动: {}, 阅读: {}, 日日学: {},
       };
       for (let i = 0; i < 7; i++) {
         const date = weekDates[i];
         const col = DAY_COLS[i];
-        const status = await listCheckStatus(date);
-        const done = (...tracks: string[]) =>
-          items
-            .filter((it) => tracks.includes(it.track) && status.get(it.id) === "done")
-            .map((it) => it.title)
-            .join("、");
-        /**
-         * 课程 / 运动都是 `track='sport'`，靠**开始时间**分开（2026-10-19 她点名拆的，
-         * 跟时间轴的 class / sport 两个域同一条界线）：早于 19:50 的是课程（周一声乐、周三太极），
-         * 不早于的是运动（训练热身+瑜伽）。⚠️ 分界点用共用常量 `CLASS_SPORT_SPLIT`，
-         * **别在这里写死 1190**——时间轴那边改了这边没跟就会出现「周表说上了课、时间轴说做了运动」。
-         */
-        const doneSport = (from: number, to: number) =>
-          items
-            .filter((it) => {
-              if (it.track !== "sport" || status.get(it.id) !== "done") return false;
-              const s = slotStartOf(it.time_slot);
-              return s >= from && s < to;
-            })
-            .map((it) => it.title)
-            .join("、");
-        res.养生[col] = done("wellness");
-        res.英语[col] = done("english");
-        res.学习[col] = done("cert", "ai");
-        res.课程[col] = doneSport(0, CLASS_SPORT_SPLIT);
-        res.运动[col] = doneSport(CLASS_SPORT_SPLIT, 24 * 60);
-        res.阅读[col] = done("reading");
-        res.工作[col] = todos
-          .filter((t) => t.done && (t.done_at ?? "").slice(0, 10) === date)
-          .map((t) => t.title)
-          .join("、");
-        res.日日学[col] = LOG_BOARDS.map(([key, label]) => {
-          const day = logs.filter((e) => e.entry_date === date && e.board === key && e.kind !== "note");
-          return day.length ? `${label}${day.filter(entryDone).length}/${day.length}` : "";
-        })
-          .filter(Boolean)
+        const titles = await planDayTitles(ctx, date);
+        for (const k of Object.keys(titles)) res[k][col] = titles[k].join("、");
+        res.日日学[col] = logDayCounts(ctx.logs, date)
+          .map((b) => `${b.label}${b.done}/${b.total}`)
           .join(" ");
+      }
+      return res;
+    },
+    async daily(dates) {
+      const ctx = await planCtx();
+      const res: Record<string, DayStat[]> = {
+        养生: [], 英语: [], 工作: [], 学习: [], 课程: [], 运动: [], 阅读: [], 日日学: [],
+      };
+      for (const date of dates) {
+        const titles = await planDayTitles(ctx, date);
+        for (const k of Object.keys(titles)) res[k].push({ n: titles[k].length });
+        const boards = logDayCounts(ctx.logs, date);
+        res.日日学.push({
+          n: boards.reduce((s, b) => s + b.done, 0),
+          total: boards.reduce((s, b) => s + b.total, 0),
+        });
       }
       return res;
     },

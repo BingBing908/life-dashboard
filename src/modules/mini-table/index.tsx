@@ -161,6 +161,9 @@ function Page() {
         table={active}
         onBack={() => nav([])}
         onColumnsChange={(cols) => handleColumnsChange(active.id, cols)}
+        // 表内的子视图也进 URL：#/mini-table/<表id>/month/<YYYY-MM>＝月视图（铁律 3）
+        sub={sub.slice(1)}
+        onSub={(segs) => nav([active.id, ...segs])}
       />
     );
   }

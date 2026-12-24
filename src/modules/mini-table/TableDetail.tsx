@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Cell } from "./cells";
+import { MonthView } from "./MonthView";
 import { TABLE_SOURCES, weekDatesOf, weekNoOf } from "./sources";
 import {
   addRow,
@@ -52,11 +53,25 @@ interface Props {
   table: MiniTable;
   onBack: () => void;
   onColumnsChange: (cols: MiniColumn[]) => void;
+  /** 表 id 之后的 URL 段：[]＝周视图，["month", "YYYY-MM"?]＝月视图（不带月份＝本月） */
+  sub: string[];
+  onSub: (segs: string[]) => void;
 }
+
+/** "2026-12" 往前/往后挪 n 个月 */
+function shiftYm(ym: string, n: number): string {
+  const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const VIEW_MODES = [
+  { key: "week", label: "周" },
+  { key: "month", label: "月" },
+] as const;
 
 const fmtMD = (d: string) => d.slice(5).replace("-", "/");
 
-export function TableDetail({ table, onBack, onColumnsChange }: Props) {
+export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Props) {
   const [rows, setRows] = useState<MiniRow[]>([]);
   const columns = table.columns;
   const source = TABLE_SOURCES[table.id]; // 绑定了数据源的表（如三餐/时间轴周表）
@@ -66,6 +81,12 @@ export function TableDetail({ table, onBack, onColumnsChange }: Props) {
   const [weekMon, setWeekMon] = useState(curMon);
   const isCurWeek = weekMon === curMon;
   const weekDates = weekDatesOf(weekMon);
+  // 月视图（2026-12-24 月度复盘）：只有数据源给了 `daily` 的周表才有。
+  // 地址里的月份不合法或在将来 ⇒ 当成本月，不报错。
+  const curYm = todayStr().slice(0, 7);
+  const canMonth = !!source?.daily;
+  const monthMode = canMonth && sub[0] === "month";
+  const ym = /^\d{4}-(0[1-9]|1[0-2])$/.test(sub[1] ?? "") && sub[1] <= curYm ? sub[1] : curYm;
 
   /**
    * 窄屏（手机）＝**只看一天**：标签列 + 选中那天，上面给一条星期选择条。
@@ -150,17 +171,64 @@ export function TableDetail({ table, onBack, onColumnsChange }: Props) {
             )}
           </p>
         </div>
-        <div className="ml-auto flex shrink-0 gap-2">
-          <AddColumnButton onAdd={handleAddColumn} />
-          <Button size="sm" onClick={handleAddRow}>
-            <Plus className="size-4" /> 加一行
-          </Button>
-        </div>
+        {/* 月视图是只读的汇总，加列加行在那里没有意义 */}
+        {!monthMode && (
+          <div className="ml-auto flex shrink-0 gap-2">
+            <AddColumnButton onAdd={handleAddColumn} />
+            <Button size="sm" onClick={handleAddRow}>
+              <Plus className="size-4" /> 加一行
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* 周导航（只有绑定数据源的周表有）：◀▶ 逐周翻、📅 像苹果日历那样先选月/年再点周 */}
       {source && (
         <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+          {canMonth && (
+            <div className="flex overflow-hidden rounded-md border">
+              {VIEW_MODES.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => onSub(m.key === "month" ? ["month"] : [])}
+                  className={cn(
+                    "touch-manipulation px-3 py-1 text-sm transition-colors",
+                    (m.key === "month") === monthMode ? "bg-primary text-primary-foreground" : "hover:bg-accent",
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {monthMode ? (
+            <>
+              <Button variant="outline" size="icon-sm" title="上个月" onClick={() => onSub(["month", shiftYm(ym, -1)])}>
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="text-sm font-medium tabular-nums">
+                {ym.slice(0, 4)} 年 {Number(ym.slice(5, 7))} 月
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                title="下个月"
+                disabled={ym === curYm}
+                onClick={() => onSub(["month", shiftYm(ym, 1)])}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+              {ym !== curYm && (
+                <Button variant="ghost" size="sm" onClick={() => onSub(["month"])}>
+                  回本月
+                </Button>
+              )}
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                每格是那一周的小结 · 点某一周的表头看每一天
+              </span>
+            </>
+          ) : (
+            <>
           <Button variant="outline" size="icon-sm" title="上一周" onClick={() => setWeekMon(addDays(weekMon, -7))}>
             <ChevronLeft className="size-4" />
           </Button>
@@ -188,8 +256,24 @@ export function TableDetail({ table, onBack, onColumnsChange }: Props) {
               </span>
             </>
           )}
+            </>
+          )}
         </div>
       )}
+
+      {monthMode && source ? (
+        <MonthView
+          rows={rows}
+          source={source}
+          ym={ym}
+          onOpenWeek={(mon) => {
+            // 周视图的「看哪一周」是这页自己的状态：先定好周，再把地址切回周视图
+            setWeekMon(mon);
+            onSub([]);
+          }}
+        />
+      ) : (
+        <>
 
       {/* 窄屏的星期选择条：只在绑了数据源的周表上出现（见 shownColumns 那段注释） */}
       {narrow && source && (
@@ -308,6 +392,8 @@ export function TableDetail({ table, onBack, onColumnsChange }: Props) {
           </TableBody>
         </Table>
       </div>
+        </>
+      )}
     </div>
   );
 }
