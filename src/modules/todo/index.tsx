@@ -645,6 +645,8 @@ function Page() {
           <div className="space-y-2">
             {pendingShown.map((t) => {
               const today_ = isToday(t);
+              // 排在将来某天的（日程页双击那天加的工作）：钮上写日期，不然在这页看不出它被排到了哪天
+              const later = !!t.due_date && t.due_date > today ? t.due_date.slice(5).replace("-", "/") : "";
               return (
                 <div key={t.id} className="group rounded-lg border px-4 py-3.5 hover:bg-accent/40">
                   {/* ⚠️ 必须能折 + 标题要有宽度下限：这一行里 DoneToggle、「今天」、象限签、垃圾桶
@@ -671,15 +673,17 @@ function Page() {
                     />
                     <button
                       onClick={() => toggleToday(t)}
-                      title={today_ ? "移出今天" : "标记今天做"}
+                      title={today_ ? "移出今天" : later ? `排在 ${later}，点一下改成今天做` : "标记今天做"}
                       className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] transition-colors",
+                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] tabular-nums transition-colors",
                         today_
                           ? "bg-blue-50 text-blue-700"
-                          : "border border-dashed text-muted-foreground opacity-60 hover:opacity-100",
+                          : later
+                            ? "border text-muted-foreground"
+                            : "border border-dashed text-muted-foreground opacity-60 hover:opacity-100",
                       )}
                     >
-                      今天
+                      {later || "今天"}
                     </button>
                     <QuadrantTag q={t.quadrant} onChange={(nq) => handleQuadrant(t.id, nq)} />
                     <button

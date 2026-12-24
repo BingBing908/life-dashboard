@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, todayStr } from "@/lib/dates";
+import { addDays, formatDateCn, todayStr } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,7 +43,8 @@ function daysWithoutWeekday(item: PlanItem, day: number): string {
 }
 
 /** 「加一条」的类型（2026-09-19 Rosie 定的同步规则）：
- *  · 工作 ⇒ 只建**待办**（今天·重要紧急），它会出现在今天的「工作」块里——工作任务本来就归待办管；
+ *  · 工作 ⇒ 只建**待办**（重要紧急），它会出现在那天的「工作」块里——工作任务本来就归待办管。
+ *    哪天＝双击的那一列如果是将来某天就是那天，否则（＋ 按钮进来、双击今天或已经过去的天）是今天；
  *  · AI/英语（＝学习）⇒ 建计划条目**并且**建一条今天·重要紧急的待办（她要求学习也同步到待办）；
  *  · 其余 ⇒ 只建计划条目。
  *  多行输入＝**一行一个事件**（Ctrl+Enter 换行），保存时逐行各成一条。 */
@@ -240,12 +241,19 @@ function AddForm({
   onChanged,
   initSlot = "",
   initDays = "*",
+  initDate,
 }: {
   onChanged: () => void;
   /** 双击周历空白处唤醒时的预填：那一天 + 按点击位置猜的时间段 */
   initSlot?: string;
   initDays?: string;
+  /** 双击的那一列的日期（＋ 按钮进来时没有） */
+  initDate?: string;
 }) {
+  // 「工作→待办」落在哪天（2026-12-24 修）：原来一律今天——在周五那列、或下一周某天双击加一条工作，
+  // 它出现在今天，她看着的那一列里找不到。已经过去的天不往回建（那天没做就是没做），仍算今天。
+  const today = todayStr();
+  const workDate = initDate && initDate > today ? initDate : today;
   const [track, setTrack] = useState<Track | "work">("ai");
   const [title, setTitle] = useState("");
   const [slot, setSlot] = useState(initSlot);
@@ -256,8 +264,8 @@ function AddForm({
     if (lines.length === 0) return;
     for (const ln of lines) {
       if (track === "work") {
-        // 工作＝只进待办（今天·重要紧急）；它会出现在今天的「工作」块里
-        await createTodoIfMissing(ln, "iu", todayStr(), 500);
+        // 工作＝只进待办（重要紧急）；它会出现在 workDate 那天的「工作」块里
+        await createTodoIfMissing(ln, "iu", workDate, 500);
       } else {
         await createItem({ track, days: days.trim() || "*", time_slot: slot.trim() || null, title: ln }, 500);
         await syncTodoIfStudy(track, ln);
@@ -311,6 +319,11 @@ function AddForm({
             <Input value={slot} onChange={(e) => setSlot(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="19:00–19:45（可留空）" className="w-60" />
             <Input value={days} onChange={(e) => setDays(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="* 或 1,3,5" className="w-28" />
           </>
+        )}
+        {track === "work" && (
+          <span className="self-center text-[13px] text-muted-foreground">
+            进{workDate === today ? "今天" : ` ${formatDateCn(workDate)} `}的待办
+          </span>
         )}
         <Button size="sm" disabled={!title.trim()} onClick={add}>
           添加
@@ -427,11 +440,13 @@ export function EditorPanel({
 export function AddPanel({
   initSlot,
   initDays,
+  initDate,
   onChanged,
   onClose,
 }: {
   initSlot?: string;
   initDays?: string;
+  initDate?: string;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -443,9 +458,9 @@ export function AddPanel({
           <X className="size-4" />
         </button>
       </div>
-      <AddForm onChanged={onChanged} initSlot={initSlot} initDays={initDays} />
+      <AddForm onChanged={onChanged} initSlot={initSlot} initDays={initDays} initDate={initDate} />
       <p className="text-[13px] text-muted-foreground">
-        这里写的直接进时间轴那份数据，云端自动同步；「工作→待办」和 AI/英语的新增会同时进待办（今天·重要紧急），
+        这里写的直接进时间轴那份数据，云端自动同步；「工作→待办」进待办（双击的是将来某一天就排在那天，否则是今天），AI/英语的新增会同时进今天的待办，
         在待办里打勾这里也跟着 ✓。星期写法：* ＝每天，1,3,5 ＝周一三五。
       </p>
     </div>

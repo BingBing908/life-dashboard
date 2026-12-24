@@ -53,7 +53,8 @@ interface Props {
   table: MiniTable;
   onBack: () => void;
   onColumnsChange: (cols: MiniColumn[]) => void;
-  /** 表 id 之后的 URL 段：[]＝周视图，["month", "YYYY-MM"?]＝月视图（不带月份＝本月） */
+  /** 表 id 之后的 URL 段：[]＝周视图（本周），["week", "周一的日期"]＝回看某一周，
+   *  ["month", "YYYY-MM"?]＝月视图（不带月份＝本月） */
   sub: string[];
   onSub: (segs: string[]) => void;
 }
@@ -71,8 +72,13 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
   const source = TABLE_SOURCES[table.id]; // 绑定了数据源的表（如三餐/时间轴周表）
   const [auto, setAuto] = useState<Record<string, Record<string, string>>>({});
   // 周表回看（2026-09-20 Rosie：要能翻到生成之后的每一周）：weekMon＝当前显示的那周的周一
+  // ⚠️ 「看哪一周」在地址里（`…/week/<周一>`），不在组件 state 里（2026-12-24 补，铁律 3）：
+  //    原来是 useState，翻到第 5 周一刷新就回本周。本周＝不带段；地址里的日期不合法或在将来 ⇒ 当成本周。
   const curMon = mondayOf(todayStr());
-  const [weekMon, setWeekMon] = useState(curMon);
+  const weekSeg = sub[0] === "week" && /^\d{4}-\d{2}-\d{2}$/.test(sub[1] ?? "") ? sub[1] : "";
+  const weekSegMon = weekSeg && !Number.isNaN(Date.parse(weekSeg)) ? mondayOf(weekSeg) : curMon;
+  const weekMon = weekSegMon < curMon ? weekSegMon : curMon;
+  const setWeekMon = (mon: string) => onSub(mon >= curMon ? [] : ["week", mon]);
   const isCurWeek = weekMon === curMon;
   const weekDates = weekDatesOf(weekMon);
   // 月视图（2026-12-24 月度复盘）：只有数据源给了 `daily` 的周表才有。
@@ -260,11 +266,7 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
           rows={rows}
           source={source}
           ym={ym}
-          onOpenWeek={(mon) => {
-            // 周视图的「看哪一周」是这页自己的状态：先定好周，再把地址切回周视图
-            setWeekMon(mon);
-            onSub([]);
-          }}
+          onOpenWeek={setWeekMon}
         />
       ) : (
         <>

@@ -72,7 +72,7 @@ function Page() {
   /** 过滤掉学习类之后的全部待办（哪天显示哪条交给 todosOnDate 按天算） */
   const [workTodos, setWorkTodos] = useState<Todo[]>([]);
   // 添加面板默认藏着（2026-09-20 Rosie）：＋ 按钮或双击周历空白处唤醒；空白处双击带预填时间
-  const [addCtx, setAddCtx] = useState<{ slot?: string; days?: string } | null>(null);
+  const [addCtx, setAddCtx] = useState<{ slot?: string; days?: string; date?: string } | null>(null);
   // day＝null ⇒ 编辑整条；day＝1..7 ⇒ 只改那一天（编辑区拆分）。
   // ⚠️ 存 id 不存对象（2026-09-20 Rosie：「三项都想改要改三遍」）——保存单项后面板不关，
   // 条目从最新 items 里按 id 现取，保存过的行自动变回「未改动」态，其余行的草稿原样留着。
@@ -194,9 +194,10 @@ function Page() {
         <>
           {addCtx && (
             <AddPanel
-              key={`${addCtx.slot ?? ""}|${addCtx.days ?? ""}`}
+              key={`${addCtx.slot ?? ""}|${addCtx.days ?? ""}|${addCtx.date ?? ""}`}
               initSlot={addCtx.slot}
               initDays={addCtx.days}
+              initDate={addCtx.date}
               onChanged={onChanged}
               onClose={() => setAddCtx(null)}
             />
@@ -232,7 +233,10 @@ function Page() {
             weekMeals={weekMeals}
             workTodos={workTodos}
             onSelect={(sel, day) => setSelected({ ids: sel.map((i) => i.id), day, week: weekStart })}
-            onAddAt={(dayNum, slot) => setAddCtx({ slot, days: String(dayNum) })}
+            onAddAt={(dayNum, slot) =>
+              // date＝她双击的**那一列**的日期（看着下一周就是下一周的那天）：「工作→待办」要落在那天
+              setAddCtx({ slot, days: String(dayNum), date: addDays(weekStart, dayNum - 1) })
+            }
           />
           <EditorPanel
             selected={selectedItems}
