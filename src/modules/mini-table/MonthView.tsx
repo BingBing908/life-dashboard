@@ -99,12 +99,15 @@ export function MonthView({
     const no = weekNoOf(c.mon!);
     const a = dates[c.idx[0]];
     const z = dates[c.idx[c.idx.length - 1]];
-    c.title = no >= 1 ? `第 ${no} 周` : fmtMD(a);
-    c.sub = a === z ? fmtMD(a) : `${fmtMD(a)}–${fmtMD(z)}`;
+    const range = a === z ? fmtMD(a) : `${fmtMD(a)}–${fmtMD(z)}`;
+    // 第 1 周之前的周没有编号：表头只写日期，别把同一个日期写两遍
+    c.title = no >= 1 ? `第 ${no} 周` : range;
+    c.sub = no >= 1 ? range : "";
   }
   const allCol: Col = {
     key: "all",
-    idx: dates.map((_, i) => i),
+    // 「本月至今」只算到今天：排在后面几天的日日学不该提前算进来（各周相加才等于这一列）
+    idx: dates.map((_, i) => i).filter((i) => dates[i] <= today),
     title: isCurMonth ? "本月至今" : "整月",
     sub: `${Number(ym.slice(5, 7))} 月`,
   };
@@ -138,7 +141,7 @@ export function MonthView({
                 c.key === active ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground",
               )}
             >
-              {c.key === "all" ? c.title : c.sub}
+              {c.key === "all" ? c.title : c.sub || c.title}
             </button>
           ))}
         </div>

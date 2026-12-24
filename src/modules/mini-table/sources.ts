@@ -129,7 +129,10 @@ export function summarizeDays(kind: MonthKind, days: DayStat[]): string {
   }
   if (kind === "ratio") {
     const total = days.reduce((s, d) => s + (d.total ?? 0), 0);
-    return total > 0 ? `看完 ${days.reduce((s, d) => s + (d.n ?? 0), 0)}/${total}` : "";
+    if (total === 0) return "";
+    const done = days.reduce((s, d) => s + (d.n ?? 0), 0);
+    // 一条都没看时不写「0/9」——说清楚排了多少就够了
+    return done > 0 ? `看完 ${done}/${total}` : `排了 ${total} 条`;
   }
   const nums = days.map((d) => d.num).filter((v): v is number => typeof v === "number" && v > 0);
   if (nums.length === 0) return "";
@@ -137,7 +140,7 @@ export function summarizeDays(kind: MonthKind, days: DayStat[]): string {
     return `日均 ${Math.round(nums.reduce((s, v) => s + v, 0) / nums.length)} · 记了 ${nums.length} 天`;
   }
   // span：这段日子里第一次和最后一次的读数（体重）
-  if (nums.length === 1) return `${nums[0]}（只记了 1 天）`;
+  if (nums.length === 1) return String(nums[0]);
   const diff = Math.round((nums[nums.length - 1] - nums[0]) * 100) / 100;
   return `${nums[0]} → ${nums[nums.length - 1]}（${diff > 0 ? "+" : ""}${diff === 0 ? "持平" : diff}）`;
 }
