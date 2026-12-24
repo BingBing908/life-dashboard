@@ -53,10 +53,10 @@ export interface DayStat {
 
 /**
  * 一行在月视图里怎么汇总：
- * · list ＝「4 天 · 9 项」（有几天做了、一共几项）
+ * · list ＝「4 天，9 项」（有几天做了、一共几项）
  * · days ＝「记了 5 天」
  * · ratio＝「看完 6/15」
- * · avg  ＝「日均 1480 · 记了 5 天」（只平均记了的那几天）
+ * · avg  ＝「日均 1480，记了 5 天」（只平均记了的那几天）
  * · span ＝「66.2 → 65.4（-0.8）」（这段日子里第一次和最后一次的读数）
  */
 export type MonthKind = "list" | "days" | "ratio" | "avg" | "span";
@@ -121,23 +121,26 @@ function logDayCounts(logs: Entry[], date: string): { label: string; done: numbe
  * 月视图是回头看做过什么，不是再列一遍没做的。
  */
 export function summarizeDays(kind: MonthKind, days: DayStat[]): string {
+  // 数字和它的单位之间用不换行空格：列窄的时候在逗号后面折行（「8 天，」/「12 项」），
+  // 而不是把「项」单独甩到下一行。
+  const nb = "\u00a0";
   if (kind === "list" || kind === "days") {
     const on = days.filter((d) => (d.n ?? 0) > 0);
     if (on.length === 0) return "";
-    if (kind === "days") return `记了 ${on.length} 天`;
-    return `${on.length} 天 · ${on.reduce((s, d) => s + (d.n ?? 0), 0)} 项`;
+    if (kind === "days") return `记了${nb}${on.length}${nb}天`;
+    return `${on.length}${nb}天，${on.reduce((s, d) => s + (d.n ?? 0), 0)}${nb}项`;
   }
   if (kind === "ratio") {
     const total = days.reduce((s, d) => s + (d.total ?? 0), 0);
     if (total === 0) return "";
     const done = days.reduce((s, d) => s + (d.n ?? 0), 0);
     // 一条都没看时不写「0/9」——说清楚排了多少就够了
-    return done > 0 ? `看完 ${done}/${total}` : `排了 ${total} 条`;
+    return done > 0 ? `看完 ${done}/${total}` : `排了${nb}${total}${nb}条`;
   }
   const nums = days.map((d) => d.num).filter((v): v is number => typeof v === "number" && v > 0);
   if (nums.length === 0) return "";
   if (kind === "avg") {
-    return `日均 ${Math.round(nums.reduce((s, v) => s + v, 0) / nums.length)} · 记了 ${nums.length} 天`;
+    return `日均 ${Math.round(nums.reduce((s, v) => s + v, 0) / nums.length)}，记了${nb}${nums.length}${nb}天`;
   }
   // span：这段日子里第一次和最后一次的读数（体重）
   if (nums.length === 1) return String(nums[0]);

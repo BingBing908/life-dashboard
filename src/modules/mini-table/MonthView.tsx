@@ -17,7 +17,7 @@ import type { MiniRow } from "./data";
  * 周表的「月」视图（2026-12-24，月度复盘）。
  *
  * 形态＝**同一张表、同一批行，列从「七天」换成「这个月的每一周」+ 最前面一列整月**。
- * 每一格是一句小结（「4 天 · 9 项」「66.2 → 65.4（-0.8）」），不是把七天的内容再抄一遍。
+ * 每一格是一句小结（「4 天，9 项」「66.2 → 65.4（-0.8）」），不是把七天的内容再抄一遍。
  * 点某一周的表头＝回到周视图看那一周的每一天——月是周的上一层，不是另一份东西。
  *
  * ⚠️ 数据一律现算（`source.daily`），**不落库**：和周表同一个来源、同一套判断。
@@ -61,7 +61,9 @@ export function MonthView({
   onOpenWeek: (mon: string) => void;
 }) {
   const today = todayStr();
-  const narrow = useMediaQuery("(max-width: 767px)");
+  // ⚠️ 这里的「窄」比周视图宽一档（lg 以下）：iPad 竖屏 768px 还带着侧栏，表格区只剩不到 500px，
+  // 六七列摆不下就得横滚——月视图的意义是一眼看完，所以那一档也走「只看一列」。
+  const narrow = useMediaQuery("(max-width: 1023px)");
   const [pick, setPick] = useState("all");
   // 带着 ym 存：换月之后旧的那份自动作废，不会闪一下上个月的数
   const [stats, setStats] = useState<{ ym: string; data: Record<string, DayStat[]> } | null>(null);
@@ -152,10 +154,12 @@ export function MonthView({
             <TableRow>
               {/* ⚠️ 表头两行叠着写（周次在上、日期在下），列才窄得下来：
                   并排写时一列要 180px，五六周的月份在 1200px 宽的窗口里就得横着滚——
-                  月视图的意义是一眼看完，横滚等于没看全。 */}
-              <TableHead className="h-12 min-w-20 px-3">项目</TableHead>
+                  月视图的意义是一眼看完，横滚等于没看全。
+                  列宽下限按 iPad 横屏算：64 + 7×96 ＝ 736 < 751（1024px 窗口里表格区的宽度），
+                  六周的月份也摆得下。改这几个 min-w 之前先算一遍。 */}
+              <TableHead className="h-12 min-w-16 px-3">项目</TableHead>
               {shown.map((c) => (
-                <TableHead key={c.key} className="h-12 min-w-28 px-3">
+                <TableHead key={c.key} className="h-12 min-w-24 px-2">
                   {c.mon ? (
                     <button
                       onClick={() => onOpenWeek(c.mon!)}
@@ -181,13 +185,13 @@ export function MonthView({
               return (
                 <TableRow key={row.id}>
                   <TableCell className="h-px p-1.5 align-top">
-                    <div className="h-full min-h-14 px-3 py-2 text-sm">{label}</div>
+                    <div className="h-full min-h-14 px-2 py-2 text-sm">{label}</div>
                   </TableCell>
                   {shown.map((c) => (
                     <TableCell key={c.key} className="h-px max-w-72 p-1.5 align-top whitespace-normal break-words">
                       <div
                         className={cn(
-                          "h-full min-h-14 rounded px-3 py-2 text-sm leading-relaxed tabular-nums",
+                          "h-full min-h-14 rounded px-2 py-2 text-sm leading-relaxed tabular-nums",
                           c.key === "all" ? "bg-accent text-accent-foreground" : "bg-muted/40 text-muted-foreground",
                         )}
                       >
