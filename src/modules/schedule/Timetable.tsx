@@ -71,7 +71,7 @@ function buildDay(
   items: PlanItem[],
   todosForDay: Todo[],
   meals: Record<string, string>,
-): { blocks: Block[]; noTime: PlanItem[] } {
+): { blocks: Block[]; noTime: PlanItem[]; looseTodos: Todo[] } {
   const blocks: Block[] = [];
   const noTime: PlanItem[] = [];
   const plans: Block[] = [];
@@ -113,6 +113,12 @@ function buildDay(
   // 今天的待办装进第一个「工作」块——一个时间段＝一段，段里装多个条目（Rosie 要的联动）
   const work = blocks.find((b) => b.parts[0]?.label === "工作");
   if (work) work.parts.push(...todosForDay.map((t) => ({ label: t.title, todoDone: t.done === 1 })));
+  /**
+   * 这天没有「工作」块（周末）时待办没处装，原来就整个不显示（2026-12-24 修）。
+   * 现在挂到这一列底下，和没写钟点的计划放一起。⚠️ **只收两种**：明确排在这一天的（`due_date` 正好是这天）、
+   * 这一天做完的。逾期顺延过来的不收——工作域是 weekdaysOnly，周六打开不该被周五没做完的活堆一列。
+   */
+  const looseTodos = work ? [] : todosForDay.filter((t) => t.done === 1 || t.due_date === date);
 
   plans.sort((a, b) => a.from - b.from || a.to - b.to);
   /** ⚠️ 合并规则（2026-09-20 Rosie 容器模型定稿）：**同组（grp）且间隔≤30min 合成一个块**，
@@ -138,7 +144,7 @@ function buildDay(
   }
   // 骨架先画、计划后画：偶有重叠时计划块盖在骨架上面（DOM 顺序即层级）
   blocks.sort((a, b) => (a.kind === "frame" ? 0 : 1) - (b.kind === "frame" ? 0 : 1) || a.from - b.from);
-  return { blocks, noTime };
+  return { blocks, noTime, looseTodos };
 }
 
 // 09-19 Rosie：「浅蓝过于浅了，搞稍微深色一点」——三档各加深一档，层次关系不变
@@ -404,8 +410,8 @@ export function Timetable({
         ))}
       </div>
 
-      {/* 没写钟点的计划（少见）：挂在对应列底下 */}
-      {shown.some((d) => d.noTime.length > 0) && (
+      {/* 没写钟点的计划（少见）、以及没有「工作」块那天的工作待办：挂在对应列底下 */}
+      {shown.some((d) => d.noTime.length > 0 || d.looseTodos.length > 0) && (
         <div className="flex pt-2">
           <div className="w-11 shrink-0" />
           {shown.map((d) => (
@@ -421,6 +427,18 @@ export function Timetable({
                   title={`${it.title} · 双击编辑`}
                 >
                   {shortTitle(it.title)}
+                </div>
+              ))}
+              {d.looseTodos.map((t) => (
+                <div
+                  key={t.id}
+                  className={cn(
+                    "truncate rounded-lg border border-dashed border-[#A6CBF1] px-2 py-0.5 text-[13px] text-[#185FA5]",
+                    t.done === 1 && "line-through decoration-emerald-500 decoration-2",
+                  )}
+                  title={`${t.title} · 待办（在待办页改）`}
+                >
+                  {t.title}
                 </div>
               ))}
             </div>

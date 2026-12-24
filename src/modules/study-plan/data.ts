@@ -100,6 +100,20 @@ export async function listItems(): Promise<PlanItem[]> {
   );
 }
 
+/**
+ * **已经删掉的**条目（不含骨架）。只给小表格回头数「那天做了什么」用（2026-12-24）：
+ * 打过的勾是既成事实，条目后来删了，那天照样算做过——云端有 33 条完成记录挂在已删条目上
+ * （大多是 9/18 那次重排之前的英语/阅读/AI 刷课），原来周表月表一律数不到。
+ * ⚠️ 别拿它去渲染「现在的计划」，任何当前视图都该用 listItems。
+ */
+export async function listDeletedItems(): Promise<PlanItem[]> {
+  const db = await getDb();
+  return db.select<PlanItem[]>(
+    `SELECT id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to
+     FROM plan_items WHERE deleted_at IS NOT NULL AND track != 'frame' ORDER BY time_slot, sort_order`,
+  );
+}
+
 /** 含作息骨架的全量条目（目前只有日程页用） */
 export async function listAllItems(): Promise<PlanItem[]> {
   const db = await getDb();

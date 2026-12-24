@@ -1,6 +1,6 @@
 import { addDays, mondayOf, todayStr } from "@/lib/dates";
 import { dayCalories, getMeals, getWeightLog, listDrinks, listSnacks } from "../supplement/data";
-import { CLASS_SPORT_SPLIT, listCheckStatus, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
+import { CLASS_SPORT_SPLIT, listCheckStatus, listDeletedItems, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
 import { listTodos, type Todo } from "../todo/data";
 import { listAllEntries, type Entry } from "../study-log/data";
 import { entryDone } from "../study-log";
@@ -44,11 +44,13 @@ export interface TableSource {
   monthKinds?: Record<string, MonthKind>;
 }
 
-/** 某一行在某一天的原始量：n＝做了/记了几项，total＝当天一共几项（日日学），num＝一个读数（体重、热量） */
+/** 某一行在某一天的原始量：n＝做了/记了几项，total＝当天一共几项（日日学），num＝一个读数（体重、热量），
+ *  full＝这个读数是不是完整的一天（热量：三餐都算了热量才是；没给＝当作完整） */
 export interface DayStat {
   n?: number;
   total?: number;
   num?: number | null;
+  full?: boolean;
 }
 
 /**
@@ -56,7 +58,7 @@ export interface DayStat {
  * · list ＝「4 天，9 项」（有几天做了、一共几项）
  * · days ＝「记了 5 天」
  * · ratio＝「看完 6/15」
- * · avg  ＝「日均 1480，记了 5 天」（只平均记了的那几天）
+ * · avg  ＝「日均 1705，记全 2 天，另 4 天只记了一部分」（**只平均记全的天**，见 summarizeDays）
  * · span ＝「66.2 → 65.4（-0.8）」（这段日子里第一次和最后一次的读数）
  */
 export type MonthKind = "list" | "days" | "ratio" | "avg" | "span";
@@ -69,19 +71,41 @@ const DAY_COLS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
  * 加月视图时别图省事再抄一份 compute。 */
 interface PlanCtx {
   items: PlanItem[];
+  /** 已删掉的条目：只用来把挂在它们身上的完成记录算回去 */
+  gone: PlanItem[];
   todos: Todo[];
   logs: Entry[];
 }
 
 async function planCtx(): Promise<PlanCtx> {
-  return { items: await listItems(), todos: await listTodos(), logs: await listAllEntries() };
+  return {
+    items: await listItems(),
+    gone: await listDeletedItems(),
+    todos: await listTodos(),
+    logs: await listAllEntries(),
+  };
 }
 
 /** 某一天各条线点了「已完成」的条目标题（工作＝当天 done_at 的待办） */
 async function planDayTitles(ctx: PlanCtx, date: string): Promise<Record<string, string[]>> {
   const status = await listCheckStatus(date);
-  const done = (...tracks: string[]) =>
-    ctx.items.filter((it) => tracks.includes(it.track) && status.get(it.id) === "done").map((it) => it.title);
+  /**
+   * 某一类里当天点了「已完成」的条目标题。**已删的条目也算**（2026-12-24）：做过就是做过。
+   * ⚠️ 已删的只在「同名的活条目当天没打」时才补进来——同一件事删了重建过的话，
+   *    新旧两条可能同一天都有记录（10/27 的「睡前拉伸」就是），不去重会数成两项。
+   */
+  const pick = (match: (it: PlanItem) => boolean): string[] => {
+    const hit = (it: PlanItem) => match(it) && status.get(it.id) === "done";
+    const titles = ctx.items.filter(hit).map((it) => it.title);
+    const seen = new Set(titles);
+    for (const it of ctx.gone) {
+      if (!hit(it) || seen.has(it.title)) continue;
+      seen.add(it.title);
+      titles.push(it.title);
+    }
+    return titles;
+  };
+  const done = (...tracks: string[]) => pick((it) => tracks.includes(it.track));
   /**
    * 课程 / 运动都是 `track='sport'`，靠**开始时间**分开（2026-10-19 她点名拆的，
    * 跟时间轴的 class / sport 两个域同一条界线）：早于 19:50 的是课程（周一声乐、周三太极），
@@ -89,13 +113,11 @@ async function planDayTitles(ctx: PlanCtx, date: string): Promise<Record<string,
    * **别在这里写死 1190**——时间轴那边改了这边没跟就会出现「周表说上了课、时间轴说做了运动」。
    */
   const doneSport = (from: number, to: number) =>
-    ctx.items
-      .filter((it) => {
-        if (it.track !== "sport" || status.get(it.id) !== "done") return false;
-        const s = slotStartOf(it.time_slot);
-        return s >= from && s < to;
-      })
-      .map((it) => it.title);
+    pick((it) => {
+      if (it.track !== "sport") return false;
+      const s = slotStartOf(it.time_slot);
+      return s >= from && s < to;
+    });
   return {
     养生: done("wellness"),
     英语: done("english"),
@@ -137,11 +159,22 @@ export function summarizeDays(kind: MonthKind, days: DayStat[]): string {
     // 一条都没看时不写「0/9」——说清楚排了多少就够了
     return done > 0 ? `看完 ${done}/${total}` : `排了${nb}${total}${nb}条`;
   }
+  if (kind === "avg") {
+    /**
+     * 日均热量**只平均记全的天**（2026-12-24 她定的）：原来只要有数就算一天，
+     * 只记了早餐的 300 也进平均 ⇒ 10 月出现「日均 595」，看着像她一天只吃了六百卡。
+     * 没记全的天不丢、也不进平均，单独说有几天；一天都没记全就不给日均。
+     */
+    const rec = days.filter((d) => typeof d.num === "number" && d.num > 0);
+    if (rec.length === 0) return "";
+    const full = rec.filter((d) => d.full !== false);
+    const part = rec.length - full.length;
+    if (full.length === 0) return `记了${nb}${rec.length}${nb}天，都只记了一部分`;
+    const avg = Math.round(full.reduce((s, d) => s + (d.num ?? 0), 0) / full.length);
+    return `日均${nb}${avg}，记全${nb}${full.length}${nb}天${part > 0 ? `，另${nb}${part}${nb}天只记了一部分` : ""}`;
+  }
   const nums = days.map((d) => d.num).filter((v): v is number => typeof v === "number" && v > 0);
   if (nums.length === 0) return "";
-  if (kind === "avg") {
-    return `日均 ${Math.round(nums.reduce((s, v) => s + v, 0) / nums.length)}，记了${nb}${nums.length}${nb}天`;
-  }
   // span：这段日子里第一次和最后一次的读数（体重）
   if (nums.length === 1) return String(nums[0]);
   const diff = Math.round((nums[nums.length - 1] - nums[0]) * 100) / 100;
@@ -214,7 +247,11 @@ export const TABLE_SOURCES: Record<string, TableSource> = {
         res["零食/饮品"].push({
           n: drinks.filter((d) => d.date === date).length + snacks.filter((s) => s.date === date).length,
         });
-        res.总摄入卡路里.push({ num: total || null });
+        // full＝三餐都算了热量。只写了吃什么、热量还没算的那一餐不算——总数里没有它
+        res.总摄入卡路里.push({
+          num: total || null,
+          full: [meals.早, meals.午, meals.晚].every((m) => (m.calories ?? 0) > 0),
+        });
         res.空腹体重.push({ num: weights[date]?.am ?? null });
         res.睡前体重.push({ num: weights[date]?.pm ?? null });
       }
