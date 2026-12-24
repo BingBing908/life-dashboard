@@ -150,20 +150,23 @@ export function MonthView({
         <Table className="h-full text-base">
           <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
             <TableRow>
-              <TableHead className="h-12 min-w-24 px-3">项目</TableHead>
+              {/* ⚠️ 表头两行叠着写（周次在上、日期在下），列才窄得下来：
+                  并排写时一列要 180px，五六周的月份在 1200px 宽的窗口里就得横着滚——
+                  月视图的意义是一眼看完，横滚等于没看全。 */}
+              <TableHead className="h-12 min-w-20 px-3">项目</TableHead>
               {shown.map((c) => (
-                <TableHead key={c.key} className="h-12 min-w-32 px-3">
+                <TableHead key={c.key} className="h-12 min-w-28 px-3">
                   {c.mon ? (
                     <button
                       onClick={() => onOpenWeek(c.mon!)}
                       title="点开看这一周的每一天"
-                      className="flex touch-manipulation items-baseline gap-1.5 rounded-md text-left hover:text-primary"
+                      className="flex touch-manipulation flex-col items-start rounded-md text-left leading-tight hover:text-primary"
                     >
                       {c.title}
                       <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{c.sub}</span>
                     </button>
                   ) : (
-                    <span className="flex items-baseline gap-1.5">
+                    <span className="flex flex-col items-start leading-tight">
                       {c.title}
                       <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{c.sub}</span>
                     </span>
