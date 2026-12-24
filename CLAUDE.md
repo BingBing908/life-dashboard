@@ -112,6 +112,9 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - **窄屏**：凡是「文本列 + 若干 `shrink-0` 兄弟」的 flex 行，一律 `flex-wrap` + 文本列给 `min-w-[7~8rem]`，
   **别写裸的 `min-w-0 flex-1`**（它的意思是「允许缩到 0」，这个病复发过四次）。
   多栏 grid 的窄屏那一档必须显式 `grid-cols-1`（`truncate` 会把 `auto` 轨道顶开）。
+- **表格列宽**：shadcn 的 `TableHead`/`TableCell` **默认不换行**，一格里最长的那串字就是这一列的最小宽度。
+  要列窄得下来：格子显式 `whitespace-normal`、表头别把长串写成一行（叠两行）。
+  **按 1024px（iPad 横屏）算一遍列宽之和**再定 `min-w`（月视图为这个连改了三版）。
 - **页面宽度**＝全宽，根节点 `PAGE`，**不加 max-w**。卡片规格单一来源 `src/lib/ui.ts`
   （`CARD`/`SUBCARD`/`CARD_BTN`/`CARD_TITLE`/`PAGE`/`TWO_COL`/`READ_BODY`/`READ_TITLE`），**别手写那串 class**。
 - **密度分两套**：仪表型（总览/饮食/小表格）求一屏看完，字小行密；
