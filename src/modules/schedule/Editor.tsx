@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, todayStr } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,7 +64,18 @@ async function syncTodoIfStudy(_track: Track, _line: string): Promise<void> {
   /* 引用模式下无事可做 */
 }
 
-function ItemRow({ item, day, onChanged }: { item: PlanItem; day: number | null; onChanged: () => void }) {
+function ItemRow({
+  item,
+  day,
+  weekStart,
+  onChanged,
+}: {
+  item: PlanItem;
+  day: number | null;
+  /** 周历当前画的那一周的周一：「仅这一天」指的是**她看着的那一周**里的那天，不一定是本周 */
+  weekStart: string;
+  onChanged: () => void;
+}) {
   const [title, setTitle] = useState(item.title);
   const [slot, setSlot] = useState(item.time_slot ?? "");
   const [days, setDays] = useState(item.days);
@@ -75,7 +86,7 @@ function ItemRow({ item, day, onChanged }: { item: PlanItem; day: number | null;
   const [once, setOnce] = useState(false);
   const dirty = title !== item.title || slot !== (item.time_slot ?? "") || days !== item.days;
   const isOnceItem = item.days.startsWith("@"); // 本身就是单次条目：普通改/删即可
-  const dayDate = day !== null ? addDays(mondayOf(todayStr()), day - 1) : null;
+  const dayDate = day !== null ? addDays(weekStart, day - 1) : null;
   const dayMode = day !== null && dayDate !== null && !isOnceItem;
   // 「以后每个周X」需要拆分的前提：条目覆盖多个周几
   const multi = dayMode && daysOf(item).length > 1 && daysOf(item).includes(String(day));
@@ -378,10 +389,13 @@ function BlockAdd({ template, onChanged }: { template: PlanItem; onChanged: () =
 export function EditorPanel({
   selected,
   day,
+  weekStart,
   onChanged,
   onClose,
 }: {
   selected: PlanItem[] | null;
+  /** 周历当前画的那一周的周一（本周或下一周），单日模式用它算「仅这一天」是哪天 */
+  weekStart: string;
   /** null＝编辑整条（一周同款一起变）；1..7＝只改那一天（拆分模式） */
   day: number | null;
   onChanged: () => void;
@@ -402,7 +416,7 @@ export function EditorPanel({
         </button>
       </div>
       {selected.map((it) => (
-        <ItemRow key={`${it.id}-${day ?? "all"}`} item={it} day={day} onChanged={onChanged} />
+        <ItemRow key={`${it.id}-${day ?? "all"}`} item={it} day={day} weekStart={weekStart} onChanged={onChanged} />
       ))}
       <BlockAdd template={selected[0]} onChanged={onChanged} />
     </div>

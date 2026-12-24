@@ -44,10 +44,28 @@ const SCHEDULE_TABS = [
   { key: "roadmap", label: "路线" },
 ] as const;
 
+/**
+ * 周视图看哪一周（2026-12-24）。只有两档，**刻意不做成 ◀▶ 任意翻周**：
+ * · 要解决的是「周中改了只影响以后的东西，本周已过的那几列不变，看着像改了没反应」
+ *   （铁律 4 的副作用，10/28 实际发生过）——看一眼下一周就够了；
+ * · 再往后的周和下一周长得一样（计划按周几重复），翻过去没有新信息；
+ * · 往前翻是「回顾」，那是小表格的事，而且在过去的周里点编辑含义很绕。
+ */
+const WEEK_CHOICES = [
+  { key: "this", label: "本周" },
+  { key: "next", label: "下一周" },
+] as const;
+
+/** "2026-12-28" → "12/28" */
+const md = (date: string) => date.slice(5).replace("-", "/");
+
 function Page() {
   // tab 进 URL（铁律 3）：#/schedule＝周视图，#/schedule/roadmap＝路线
   const [sub, navSub] = useSubPath("schedule");
   const tab = sub[0] === "roadmap" ? "roadmap" : "week";
+  // 看哪一周也进 URL：#/schedule/next＝下一周（刷新、前进后退都停在这一周）
+  const nextWeek = sub[0] === "next";
+  const weekStart = addDays(mondayOf(todayStr()), nextWeek ? 7 : 0);
   const [items, setItems] = useState<PlanItem[]>([]);
   const [weekChecks, setWeekChecks] = useState<Record<string, Map<string, CheckStatus>>>({});
   const [weekMeals, setWeekMeals] = useState<Record<string, Record<string, string>>>({});
@@ -58,7 +76,9 @@ function Page() {
   // day＝null ⇒ 编辑整条；day＝1..7 ⇒ 只改那一天（编辑区拆分）。
   // ⚠️ 存 id 不存对象（2026-09-20 Rosie：「三项都想改要改三遍」）——保存单项后面板不关，
   // 条目从最新 items 里按 id 现取，保存过的行自动变回「未改动」态，其余行的草稿原样留着。
-  const [selected, setSelected] = useState<{ ids: string[]; day: number | null } | null>(null);
+  // week＝选中时周历画的是哪一周：换周之后这份选中自动作废（见 selectedItems），
+  // 否则编辑区里「仅这一天」会悄悄指向另一周的日期。
+  const [selected, setSelected] = useState<{ ids: string[]; day: number | null; week: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
@@ -91,7 +111,9 @@ function Page() {
     const mon = mondayOf(today);
     const checks: Record<string, Map<string, CheckStatus>> = {};
     const meals: Record<string, Record<string, string>> = {};
-    for (let d = 0; d < 7; d++) {
+    // 本周 + 下一周一次读完（14 天）：切周只是换一组日期去取，不用重读，也就不会闪一下空表。
+    // 下一周的打卡/三餐通常是空的，读出来就是空 Map，不特判。
+    for (let d = 0; d < 14; d++) {
       const date = addDays(mon, d);
       checks[date] = await listCheckStatus(date);
       // 三餐互通：键＝骨架条目的标题（早餐/午餐/晚餐），值＝饮食里填的内容；没填是空串
@@ -121,7 +143,8 @@ function Page() {
     void reload();
   }, [reload]);
 
-  const selectedItems = selected ? items.filter((i) => selected.ids.includes(i.id)) : null;
+  const selectedItems =
+    selected && selected.week === weekStart ? items.filter((i) => selected.ids.includes(i.id)) : null;
 
   return (
     <div className={PAGE}>
@@ -178,17 +201,42 @@ function Page() {
               onClose={() => setAddCtx(null)}
             />
           )}
+          {/* 看哪一周。用小圆钮而不是分段框——右上已经有一个「周视图｜路线」的分段框，长一样会分不清谁管谁 */}
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="flex gap-1.5">
+              {WEEK_CHOICES.map((w) => (
+                <button
+                  key={w.key}
+                  onClick={() => navSub(w.key === "next" ? ["next"] : [])}
+                  className={cn(
+                    "touch-manipulation rounded-full px-3 py-1 text-[13px] transition-colors",
+                    (w.key === "next") === nextWeek
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-secondary-foreground",
+                  )}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </span>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {md(weekStart)} – {md(addDays(weekStart, 6))}
+              {nextWeek && " · 按现在的安排排出来的样子，还没有打卡"}
+            </span>
+          </div>
           <Timetable
+            weekStart={weekStart}
             items={items}
             weekChecks={weekChecks}
             weekMeals={weekMeals}
             workTodos={workTodos}
-            onSelect={(sel, day) => setSelected({ ids: sel.map((i) => i.id), day })}
+            onSelect={(sel, day) => setSelected({ ids: sel.map((i) => i.id), day, week: weekStart })}
             onAddAt={(dayNum, slot) => setAddCtx({ slot, days: String(dayNum) })}
           />
           <EditorPanel
             selected={selectedItems}
             day={selected?.day ?? null}
+            weekStart={weekStart}
             onChanged={onChanged}
             onClose={() => setSelected(null)}
           />

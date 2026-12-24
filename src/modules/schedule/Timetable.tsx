@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarRange, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, todayStr } from "@/lib/dates";
 import { dayNumOf, matchesDay, type CheckStatus, type PlanItem } from "../study-plan/data";
 import { todosOnDate, type Todo } from "../todo/data";
 
@@ -151,6 +151,7 @@ const BLOCK_STYLE: Record<Block["kind"], string> = {
 };
 
 export function Timetable({
+  weekStart,
   items,
   weekChecks,
   weekMeals,
@@ -158,6 +159,9 @@ export function Timetable({
   onSelect,
   onAddAt,
 }: {
+  /** 要画的那一周的周一（2026-12-24 起由日程页传入：本周或下一周）。
+   *  ⚠️ 「今天」的高亮一律按 `d.date === today` 判，别按周几——否则下一周里同一个周几也会亮。 */
+  weekStart: string;
   items: PlanItem[];
   weekChecks: Record<string, Map<string, CheckStatus>>;
   /** date → { 早餐/午餐/晚餐 → 饮食里填的内容 }，三餐块显示用 */
@@ -171,10 +175,11 @@ export function Timetable({
   /** 双击某天的空白处 ⇒ 唤醒顶部添加面板并预填（那一天 + 按点击高度猜的整刻时间） */
   onAddAt: (dayNum: number, slot: string) => void;
 }) {
-  // 单击选中的块（`${dayNum}-${k}`）：右上角出 🖊，点 🖊 只改这一天
+  // 单击选中的块（`${date}-${k}`）：右上角出 🖊，点 🖊 只改这一天
   const [active, setActive] = useState<string | null>(null);
   const today = todayStr();
-  const mon = mondayOf(today);
+  const mon = weekStart;
+  // 只用来给窄屏的「一次看一天」选个默认的周几；高亮今天看日期，不看它
   const todayNum = dayNumOf(today);
   const hourMarks = [420, 540, 660, 780, 900, 1020, 1140, 1260]; // 07:00–21:00 每两小时
 
@@ -239,7 +244,7 @@ export function Timetable({
                 "min-w-0 flex-1 touch-manipulation rounded-lg px-1 py-2 text-[13px] leading-tight transition-colors",
                 d.dayNum === pickDay
                   ? "bg-primary text-primary-foreground"
-                  : d.dayNum === todayNum
+                  : d.date === today
                     ? "bg-[#E6F1FB] text-[#185FA5]"
                     : "text-muted-foreground hover:bg-accent",
               )}
@@ -259,7 +264,7 @@ export function Timetable({
             <span
               className={cn(
                 "inline-block rounded-full px-3 py-1 text-[15px] font-medium",
-                d.dayNum === todayNum ? "bg-primary text-primary-foreground" : "text-foreground",
+                d.date === today ? "bg-primary text-primary-foreground" : "text-foreground",
               )}
             >
               {d.name}
@@ -305,7 +310,7 @@ export function Timetable({
             }}
             className={cn(
               "relative min-w-0 flex-1 touch-manipulation border-l border-border/60",
-              d.dayNum === todayNum && "bg-[#F3F8FE]",
+              d.date === today && "bg-[#F3F8FE]",
             )}
           >
             {d.blocks.map((b, k) => {
@@ -320,7 +325,8 @@ export function Timetable({
                   .join(" / ") +
                 " · 双击改整条 · 单击出🖊只改这天";
               const editable = b.parts.filter((p) => p.item).map((p) => p.item!);
-              const blockKey = `${d.dayNum}-${k}`;
+              // 带日期：切到另一周时，上一周点亮的那个块不会在同一位置继续亮着
+              const blockKey = `${d.date}-${k}`;
               return (
                 <div
                   key={k}
