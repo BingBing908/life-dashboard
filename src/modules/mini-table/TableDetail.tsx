@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, mondayOf, shiftMonth, todayStr } from "@/lib/dates";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -56,12 +56,6 @@ interface Props {
   /** 表 id 之后的 URL 段：[]＝周视图，["month", "YYYY-MM"?]＝月视图（不带月份＝本月） */
   sub: string[];
   onSub: (segs: string[]) => void;
-}
-
-/** "2026-12" 往前/往后挪 n 个月 */
-function shiftYm(ym: string, n: number): string {
-  const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 const VIEW_MODES = [
@@ -203,7 +197,7 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
           )}
           {monthMode ? (
             <>
-              <Button variant="outline" size="icon-sm" title="上个月" onClick={() => onSub(["month", shiftYm(ym, -1)])}>
+              <Button variant="outline" size="icon-sm" title="上个月" onClick={() => onSub(["month", shiftMonth(ym, -1)])}>
                 <ChevronLeft className="size-4" />
               </Button>
               <span className="text-sm font-medium tabular-nums">
@@ -214,7 +208,7 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
                 size="icon-sm"
                 title="下个月"
                 disabled={ym === curYm}
-                onClick={() => onSub(["month", shiftYm(ym, 1)])}
+                onClick={() => onSub(["month", shiftMonth(ym, 1)])}
               >
                 <ChevronRight className="size-4" />
               </Button>

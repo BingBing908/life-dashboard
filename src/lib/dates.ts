@@ -36,3 +36,16 @@ export function mondayOf(dateStr: string): string {
   const dow = d.getDay(); // 0=周日
   return addDays(dateStr, dow === 0 ? -6 : 1 - dow);
 }
+
+/** "2026-12" → 这个月的每一天 */
+export function monthDatesOf(ym: string): string[] {
+  const out: string[] = [];
+  for (let d = `${ym}-01`; d.slice(0, 7) === ym; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** "2026-12" 往前/往后挪 n 个月 */
+export function shiftMonth(ym: string, n: number): string {
+  const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}

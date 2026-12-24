@@ -134,6 +134,26 @@ export async function getCheckins(days: number): Promise<Map<string, Set<string>
   return map;
 }
 
+/**
+ * 全部打卡按天分组：日期 → 那天打了哪几项（习惯名）。月历热力图用。
+ * ⚠️ 习惯表这边**不过滤 deleted_at**：打过的卡是既成事实，习惯后来删了，那天照样算做过。
+ */
+export async function listCheckinsByDay(): Promise<Map<string, string[]>> {
+  const db = await getDb();
+  const rows = await db.select<{ date: string; name: string | null }[]>(
+    `SELECT c.date AS date, h.name AS name
+     FROM habit_checkins c LEFT JOIN habits h ON h.id = c.habit_id
+     WHERE c.deleted_at IS NULL
+     ORDER BY c.date, h.sort_order`,
+  );
+  const map = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!map.has(r.date)) map.set(r.date, []);
+    map.get(r.date)!.push(r.name ?? "（已删的习惯）");
+  }
+  return map;
+}
+
 /** 切换某习惯某天的打卡状态；返回切换后是否已打卡 */
 export async function toggleCheckin(
   habitId: string,

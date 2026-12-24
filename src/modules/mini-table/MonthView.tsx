@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { mondayOf, monthDatesOf, todayStr } from "@/lib/dates";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import {
@@ -26,14 +26,6 @@ import type { MiniRow } from "./data";
  * ⚠️ 跨月的那一周**只算落在本月的那几天**（表头写的也是裁过的日期），
  *    这样各周加起来才等于整月那一列。
  */
-
-/** "2026-12" → 这个月的每一天 */
-function monthDates(ym: string): string[] {
-  const first = `${ym}-01`;
-  const out: string[] = [];
-  for (let d = first; d.slice(0, 7) === ym; d = addDays(d, 1)) out.push(d);
-  return out;
-}
 
 const fmtMD = (d: string) => d.slice(5).replace("-", "/");
 
@@ -74,7 +66,7 @@ export function MonthView({
     let off = false;
     const daily = source.daily;
     if (!daily) return;
-    daily(monthDates(ym))
+    daily(monthDatesOf(ym))
       .then((data) => {
         if (!off) setStats({ ym, data });
       })
@@ -86,7 +78,7 @@ export function MonthView({
     };
   }, [source, ym]);
 
-  const dates = monthDates(ym);
+  const dates = monthDatesOf(ym);
   const isCurMonth = today.slice(0, 7) === ym;
   const kinds = source.monthKinds ?? {};
 

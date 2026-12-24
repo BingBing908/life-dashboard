@@ -21,6 +21,7 @@ import {
   updateHabitName,
   type Habit,
 } from "./data";
+import { HabitHeatmap } from "./Heatmap";
 
 const HISTORY_DAYS = 60;
 const DAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"]; // 索引 0..6 对应周一..周日
@@ -115,6 +116,8 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
   const [newDays, setNewDays] = useState<Set<number>>(new Set([1, 2, 3, 4, 5, 6, 7]));
   const [addHint, setAddHint] = useState("");
   const [editDaysId, setEditDaysId] = useState<string | null>(null); // 正在改重复日的习惯
+  // 每勾/取消一次 +1：下面的月历热力图跟着重读（它自己读全量，不吃这里 60 天的那份）
+  const [heatKey, setHeatKey] = useState(0);
   const today = todayStr();
   // 只显示今天该打卡的（工作日/周末不同）
   const todayHabits = habits.filter((h) => habitOnDay(h, dayNum(today)));
@@ -188,6 +191,7 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
       next.set(habitId, set);
       return next;
     });
+    setHeatKey((k) => k + 1);
   }
 
   return (
@@ -425,6 +429,8 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
           {weekly ? "还没有打卡项，上面添加。" : "今天没有打卡项。"}
         </p>
       )}
+
+      {loaded && <HabitHeatmap refreshKey={heatKey} />}
     </section>
   );
 }
