@@ -15,6 +15,7 @@ import {
   deleteHabit,
   getCheckins,
   habitOnDay,
+  listHabits,
   seedHabitsIfEmpty,
   toggleCheckin,
   updateHabitDays,
@@ -47,7 +48,13 @@ function useHabits() {
   const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
-    const [hs, cs] = await Promise.all([seedHabitsIfEmpty(), getCheckins(HISTORY_DAYS)]);
+    // ⚠️ 别拿 seedHabitsIfEmpty 的返回值当清单（2026-12-24 实锤，时间轴 9/20 修过同一个病）：
+    // 它是会话级缓存的单例 Promise。①页面第一次打开时正好在同步 ⇒ 守卫让它返回 []，
+    // 而这个 [] 会被缓存一整个会话 ⇒ 打卡栏一直写着「还没有打卡项」，刷新才好；
+    // ②就算第一次读对了，之后加/删/改名再切回来，拿到的还是第一次那份旧清单。
+    // 播种自愈归它，清单必须现查。
+    await seedHabitsIfEmpty().catch(() => {});
+    const [hs, cs] = await Promise.all([listHabits(), getCheckins(HISTORY_DAYS)]);
     setHabits(hs);
     setCheckins(cs);
     setLoaded(true);
