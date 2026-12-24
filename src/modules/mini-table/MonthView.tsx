@@ -43,6 +43,8 @@ interface Col {
   idx: number[];
   title: string;
   sub: string;
+  /** 这一列管的日期范围（「10/05–10/11」），窄屏选列的小钮上写它 */
+  range: string;
   /** 周列才有：那一周的周一，点表头跳过去 */
   mon?: string;
 }
@@ -95,16 +97,17 @@ export function MonthView({
     const mon = mondayOf(d);
     const last = weekCols[weekCols.length - 1];
     if (last && last.mon === mon) last.idx.push(i);
-    else weekCols.push({ key: mon, idx: [i], title: "", sub: "", mon });
+    else weekCols.push({ key: mon, idx: [i], title: "", sub: "", range: "", mon });
   });
   for (const c of weekCols) {
     const no = weekNoOf(c.mon!);
     const a = dates[c.idx[0]];
     const z = dates[c.idx[c.idx.length - 1]];
-    const range = a === z ? fmtMD(a) : `${fmtMD(a)}–${fmtMD(z)}`;
-    // 第 1 周之前的周没有编号：表头只写日期，别把同一个日期写两遍
-    c.title = no >= 1 ? `第 ${no} 周` : range;
-    c.sub = no >= 1 ? range : "";
+    c.range = a === z ? fmtMD(a) : `${fmtMD(a)}–${fmtMD(z)}`;
+    // 第 1 周之前的周没有编号：上一行写起始日、下一行写到哪天。
+    // ⚠️ 别把整个日期范围用表头的大字号写成一行——那样一列要 116px，六周的月份又得横滚。
+    c.title = no >= 1 ? `第 ${no} 周` : fmtMD(a);
+    c.sub = no >= 1 ? c.range : a === z ? "" : `至 ${fmtMD(z)}`;
   }
   const allCol: Col = {
     key: "all",
@@ -112,6 +115,7 @@ export function MonthView({
     idx: dates.map((_, i) => i).filter((i) => dates[i] <= today),
     title: isCurMonth ? "本月至今" : "整月",
     sub: `${Number(ym.slice(5, 7))} 月`,
+    range: "",
   };
   const cols = [allCol, ...weekCols];
   const active = cols.some((c) => c.key === pick) ? pick : "all";
@@ -143,7 +147,7 @@ export function MonthView({
                 c.key === active ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground",
               )}
             >
-              {c.key === "all" ? c.title : c.sub || c.title}
+              {c.key === "all" ? c.title : c.range}
             </button>
           ))}
         </div>
@@ -184,7 +188,7 @@ export function MonthView({
               const label = labelOf(row)!;
               return (
                 <TableRow key={row.id}>
-                  <TableCell className="h-px p-1.5 align-top">
+                  <TableCell className="h-px p-1.5 align-top whitespace-normal">
                     <div className="h-full min-h-14 px-2 py-2 text-sm">{label}</div>
                   </TableCell>
                   {shown.map((c) => (
