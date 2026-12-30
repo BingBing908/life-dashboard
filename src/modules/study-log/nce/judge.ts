@@ -50,6 +50,9 @@ function accepted(q: NceQ): string[] {
 
 const ENDS_SHORT = /^yes\b.*\b(i'm|(he|she|it|that)'s|(you|we|they)'re)$/;
 
+/** 漏了撇号的缩写。its、were 这种本身也是词的不收 */
+const NO_APOS = /\b(whats|wheres|whos|hows|thats|theres|hes|shes|im|youre|theyre|isnt|arent|dont|doesnt|cant)\b/;
+
 /** 跟最接近的答案比，说出错在哪一类。不透露答案 */
 function diffTip(got: string[], answers: string[]): string {
   const want = answers
@@ -100,6 +103,8 @@ export function judge(q: NceQ, answer: string): Verdict {
   if (hit && ENDS_SHORT.test(raw)) return { ok: false, tip: "Yes 开头的短回答，结尾不能用缩写。" };
   if (hit) return { ok: true, tip: styleTip(answer, hit) };
   if (bad) return { ok: false, tip: bad[1] };
+  const bare = raw.match(NO_APOS);
+  if (bare) return { ok: false, tip: `「${bare[1]}」少了撇号（'）。` };
   return { ok: false, tip: diffTip(got.split(" "), list) };
 }
 
