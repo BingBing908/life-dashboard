@@ -71,6 +71,8 @@ function studyDates(e: Entry): string[] {
   // 代码题跑过（不管过没过）、项目台账动过：都是她亲手留下的
   const code = m.code as { at?: unknown } | undefined;
   if (code && typeof code.at === "string") out.push(code.at);
+  const nce = m.work as { at?: unknown } | undefined;
+  if (nce && typeof nce.at === "string") out.push(nce.at);
   if (typeof m.touchedOn === "string") out.push(m.touchedOn);
   return out.filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).map((d) => d.slice(0, 10));
 }

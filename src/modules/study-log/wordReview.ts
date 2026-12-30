@@ -1,5 +1,6 @@
 import { addDays, daysBetween, todayStr } from "@/lib/dates";
 import type { Entry } from "./data";
+import { NCE_KIND } from "./nce/unit";
 import { REVIEW_GAPS, type RevRecord } from "./review";
 
 /**
@@ -59,6 +60,20 @@ export function wordsOf(e: Entry): { en: string; cn: string }[] {
     .filter((w) => w.en.length > 0);
 }
 
+/**
+ * 这一条里要进单词复习的词。
+ * · 精读文章：整个单词本；
+ * · 新概念课：**只有做题时答错过的**（一组十来个词，全进队列的话每天光单词就要几十个），
+ *   做完那天才有 entry_date，所以没做完的组一个词都不会出现。
+ */
+function reviewWordsOf(e: Entry): { en: string; cn: string }[] {
+  if (!e.entry_date) return [];
+  if (e.kind === "精读文章") return wordsOf(e);
+  if (e.kind !== NCE_KIND) return [];
+  const miss = ((metaObj(e).work as { miss?: Record<string, number> } | undefined)?.miss ?? {}) as Record<string, number>;
+  return wordsOf(e).filter((_, i) => (miss[`w${i}`] ?? 0) > 0);
+}
+
 /** 某条目里各词的复习记录（`meta.wordSrs`），归一成 RevRecord[] */
 export function wordSrsOf(e: Entry): Record<string, RevRecord[]> {
   const m = metaObj(e);
@@ -86,14 +101,14 @@ export function wordGraduated(stage: number): boolean {
 
 /**
  * 今天到期的单词队列（逾期最久的排前面）。
- * 只看精读条目——单词本只长在那儿。
+ * 哪些词算数见 reviewWordsOf。
  */
 export function dueWords(entries: Entry[], today = todayStr()): WordCard[] {
   const out: WordCard[] = [];
   for (const e of entries) {
-    if (e.kind !== "精读文章" || !e.entry_date) continue;
+    if (!e.entry_date) continue;
     const srs = wordSrsOf(e);
-    for (const w of wordsOf(e)) {
+    for (const w of reviewWordsOf(e)) {
       const log = srs[w.en] ?? [];
       const stage = log.length;
       if (wordGraduated(stage)) continue;
@@ -124,9 +139,9 @@ export function wordStats(entries: Entry[], today = todayStr()) {
   let total = 0;
   let graduated = 0;
   for (const e of entries) {
-    if (e.kind !== "精读文章" || !e.entry_date) continue;
+    if (!e.entry_date) continue;
     const srs = wordSrsOf(e);
-    for (const w of wordsOf(e)) {
+    for (const w of reviewWordsOf(e)) {
       total++;
       if (wordGraduated((srs[w.en] ?? []).length)) graduated++;
     }

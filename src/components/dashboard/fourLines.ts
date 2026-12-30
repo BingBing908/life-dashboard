@@ -30,6 +30,7 @@ import { LINE_TARGETS } from "@/modules/study-plan/seed";
 import type { Entry } from "@/modules/study-log/data";
 import { listExercises, nextExercise } from "@/modules/study-log/code/exercise";
 import { latestLog, toProject } from "@/modules/projects/data";
+import { lessonName, listUnits, nextUnit, unitDays } from "@/modules/study-log/nce/unit";
 
 /** 某一天的打卡快照（总览本来就为「本周完成柱」逐天查了，复用同一份，别再查一遍） */
 export interface DaySnapshot {
@@ -89,6 +90,7 @@ function planLine(
   latestDone: Record<string, string>,
   latestNote: Record<string, { note: string; date: string }>,
   today: string,
+  entries: Entry[],
 ): LineCell {
   const cfg = LINE_TARGETS.find((l) => l.key === key)!;
 
@@ -124,8 +126,18 @@ function planLine(
     }
   }
 
+  // 新概念课组（日日学）：做过的那些天和时间轴打卡合在一起算，两边做了哪边都算推进。
+  // 她还没在 App 里做过任何一组时，指针仍是她自己写的那句笔记。
+  const units = listUnits(entries);
+  const days = unitDays(units);
+  const cur = nextUnit(units);
+  if (days.size > 0) {
+    pointer = cur ? `${lessonName(cur.n)} ${cur.entry.title ?? ""}` : "备好的课组都做完了";
+    pointerFrom = cur ? "新概念正做到这一组" : null;
+  }
+
   // ── ② 最近一次真的完成（skip 已在 latestDoneByItem 里排掉）
-  let lastDone = "";
+  let lastDone = [...days].sort().pop() ?? "";
   for (const it of mine) {
     const d = latestDone[it.id];
     if (d && d > lastDone) lastDone = d;
@@ -136,9 +148,10 @@ function planLine(
   let advanced = 0;
   for (const day of week) {
     const scheduled = mine.filter((i) => matchesDay(i, day.dayNum, day.date));
-    if (scheduled.length === 0) continue;
+    const unit = days.has(day.date);
+    if (scheduled.length === 0 && !unit) continue;
     due++;
-    if (scheduled.some((i) => day.status.get(i.id) === "done")) advanced++;
+    if (unit || scheduled.some((i) => day.status.get(i.id) === "done")) advanced++;
   }
 
   const weekPart = due > 0 ? `本周 ${advanced}/${due} 天` : "本周没排";
@@ -153,7 +166,7 @@ function planLine(
     // 该做却一天没动，或从来没动过 ⇒ 提醒。这是「哪条线断了」，不是催她进度快。
     warn: (due > 0 && advanced === 0) || !lastDone,
     target: cfg.target,
-    moduleId: "study-plan",
+    moduleId: "study-log",
   };
 }
 
@@ -246,13 +259,14 @@ export function daysToAcceptance(today: string, acceptance: string): number {
  * 一并收集成 `DaySnapshot[]` 传进来——别在这里再写一个 weekDaysSoFar 然后逐天查库，
  * 那是把同一批查询做两遍。 */
 
-/** 看时间轴打卡的计划线（现在只剩英语）。体重那格另走 `buildWeightLine`，见它上面的注释。 */
+/** 看时间轴打卡 + 新概念课组的计划线（现在只剩英语）。体重那格另走 `buildWeightLine`，见它上面的注释。 */
 export function buildPlanLines(
   items: PlanItem[],
   week: DaySnapshot[],
   latestDone: Record<string, string>,
   latestNote: Record<string, { note: string; date: string }>,
   today: string,
+  entries: Entry[],
 ): LineCell[] {
-  return PLAN_LINES.map((l) => planLine(l.key, l.track, items, week, latestDone, latestNote, today));
+  return PLAN_LINES.map((l) => planLine(l.key, l.track, items, week, latestDone, latestNote, today, entries));
 }

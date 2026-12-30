@@ -39,6 +39,8 @@ import { WordReview } from "./WordReview";
 import { ReviewTrack } from "./ReviewTrack";
 import { listAnswers, plainMaxim, redoPatch, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
+import { NceBoard } from "./nce/NceBoard";
+import { NCE_KIND } from "./nce/unit";
 import { CORE_BOARDS, getActiveBoards, inUse, setBoardActive } from "./boards";
 import { CodeBoard } from "./code/CodeBoard";
 import {
@@ -87,7 +89,7 @@ const BLUE_SOFT = { bg: "#F0F6FD", text: "#0C447C", sub: "#4A80B0", accent: "#85
  *  （最好与当天 PM 拆同一产品，对照双方视角）。kinds 只喂「加一条」下拉框，渲染不看它。 */
 const BOARDS: BoardCfg[] = [
   { key: "code", name: "代码", icon: SquareTerminal, hint: "每天自己写一小段 Python", c: { ...BLUE_MAIN } },
-  { key: "english", name: "英语", icon: BookOpen, kinds: ["AI词汇", "精读文章", "地道表达", "背诵", "谚语", "新概念练习"], hint: "AI词汇 + 短文 + 表达", c: { ...BLUE_SOFT } },
+  { key: "english", name: "英语", icon: BookOpen, kinds: ["AI词汇", "精读文章", "地道表达", "背诵", "谚语", "新概念练习", NCE_KIND], hint: "新概念第一册，一组两课，按顺序往前走", c: { ...BLUE_SOFT } },
   { key: "chinese", name: "语文", icon: PenLine, kinds: ["成语", "谚语", "古诗", "练笔", "名句赏析", "认字测试"], hint: "成语谚语诗 · 练笔 · 名句", c: { ...BLUE_SOFT } },
   { key: "ai", name: "AI", icon: Sparkles, kinds: ["新闻", "速览", "术语卡", "趋势汇总"], hint: "术语×2 + 新闻×5（PM/FDE 视角）+ 趋势", c: { ...BLUE_MAIN } },
   { key: "history", name: "历史", icon: Landmark, kinds: ["时间线", "事件/人物", "决策启示"], hint: "人物 + 事件 + 决策启示", c: { ...BLUE_SOFT } },
@@ -1512,18 +1514,25 @@ function ReadingCard({ entry, accent, onPatch }: { entry: Entry; accent: string;
 /** 英语板块：精读卡（ReadingCard）+ 其它（谚语等用 EntryDoc）；按日期折叠，今天展开 */
 function EnglishBoard({ cfg, entries, onPatch }: { cfg: BoardCfg; entries: Entry[]; onPatch: (id: string, patch: Record<string, unknown>) => void }) {
   return (
-    <DateGroupedBoard
-      entries={entries}
-      cfg={cfg}
-      emptyText="还没有内容。晚上发我「英语学完了，换新的」，我更新进来。"
-      renderItem={(e) =>
-        e.kind === "精读文章" ? (
-          <ReadingCard key={e.id} entry={e} accent={cfg.c.accent} onPatch={onPatch} />
-        ) : (
-          <EntryDoc key={e.id} entry={e} accent={cfg.c.accent} onPatch={onPatch} />
-        )
-      }
-    />
+    // 当天新加了内容才自己展开；平时让位给上面的新概念
+    <Collapse
+      title="之前的内容"
+      count={entries.length}
+      hint="短文、谚语、场景对话和批改过的练习"
+      defaultOpen={entries.some((e) => e.entry_date === todayStr())}
+    >
+      <DateGroupedBoard
+        entries={entries}
+        cfg={cfg}
+        renderItem={(e) =>
+          e.kind === "精读文章" ? (
+            <ReadingCard key={e.id} entry={e} accent={cfg.c.accent} onPatch={onPatch} />
+          ) : (
+            <EntryDoc key={e.id} entry={e} accent={cfg.c.accent} onPatch={onPatch} />
+          )
+        }
+      />
+    </Collapse>
   );
 }
 
@@ -2453,7 +2462,7 @@ function Page() {
         {isAnswers && <span className="hidden text-sm text-muted-foreground sm:inline">批改过的作业都在这里，面试前翻这一页</span>}
         {/* hint 是一次性的说明，手机上让位给标题和进度环 */}
         {cfg && <span className="hidden text-sm text-muted-foreground sm:inline">{cfg.hint}</span>}
-        {board && board !== "review" && board !== "code" && cfg && (
+        {board && board !== "review" && board !== "code" && board !== "english" && cfg && (
           <span className="ml-auto flex shrink-0 items-center gap-2">
             <ProgressRing done={boardDone} total={boardReal.length} accent={cfg.c.accent} />
             <span className="text-xs leading-snug" style={{ color: cfg.c.sub }}>
@@ -2574,7 +2583,17 @@ function Page() {
       )}
 
       {board === "english" && cfg && (
-        <EnglishBoard cfg={cfg} entries={boardEntries.filter((e) => e.kind !== "note")} onPatch={patchEntry} />
+        <div className="space-y-6">
+          <NceBoard
+            entries={all}
+            loaded={loaded}
+            openId={sub[1] ?? null}
+            doing={sub[2] === "do"}
+            onNav={(id, doing) => nav(id ? (doing ? ["english", id, "do"] : ["english", id]) : ["english"])}
+            onSaved={(id, p) => setAll((a) => a.map((e) => (e.id === id ? { ...e, ...p } : e)))}
+          />
+          {!sub[1] && loaded && <EnglishBoard cfg={cfg} entries={boardEntries.filter((e) => e.kind !== "note" && e.kind !== NCE_KIND)} onPatch={patchEntry} />}
+        </div>
       )}
 
       {board && cfg && (board === "chinese" || board === "ai" || board === "history" || board === "finance" || board === "pm" || board === "fde" || board === "psych" || board === "philo" || board === "misc") && (

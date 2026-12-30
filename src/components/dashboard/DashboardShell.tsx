@@ -358,7 +358,7 @@ export function DashboardShell({ onOpenModule }: Props) {
         planLines: [
           buildCodeLine(entries, today),
           buildProjectLine(entries, today),
-          ...buildPlanLines(items, week, latestDone, latestNote, today),
+          ...buildPlanLines(items, week, latestDone, latestNote, today, entries),
         ],
       });
     })().catch(() => {});
