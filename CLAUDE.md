@@ -115,7 +115,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
   新表进了 `TABLES` 就自动进备份；有唯一约束的还要进 `backup/data.ts` 的 `NATURAL`。备份文件别进仓库。
 - **项目台账 `projects`**：存 `study_entries` 的 board=`project`，`entry_date` 刻意为 null。
   ⚠️ 改 meta 一律走 `editProject`（排队 + 每次重读再合并）。⚠️ 云端谁都能读：**我别往里填公司的客户名、数字**，内容由她自己写。
-- **时间轴 `study-plan`**：当前一日简览。`DOMAINS`（`domains.ts`）按**时间窗口**把一个 track 切成多个域；
+- **时间轴 `study-plan`**：当前一日简览，只有「当前／本周」两个视图（「今天」「路线」已删，别加回来——和日程重合）。`DOMAINS`（`domains.ts`）按**时间窗口**把一个 track 切成多个域；
   ⚠️ `weekdaysOnly`/`weekendOnly` **是一对，少一个就串域**；工作域时段**从日程的 frame 块读**，不写死。
   时间轴里的删除＝「今天不做这个」，临时加的＝只记今天；要每周重复去日程页加。
 - **日程 `schedule`**：竖排周历，「本周／下一周」两档（`#/schedule/next`），**没有任意翻周**。
