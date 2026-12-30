@@ -174,7 +174,7 @@ function DoView({ u, next, onSaved, onOpen, onBack }: { u: NceUnit; next: NceUni
 
   const keys = [...u.words.map((_, i) => `w${i}`), ...u.qs.map((_, i) => `q${i}`)];
   const left = keys.filter((k) => !ok.has(k));
-  const written = left.filter((k) => ans[k]?.trim());
+  const written = left.filter((k) => ans[k]?.trim() && !seen[k]);
 
   function change(k: string, v: string) {
     const n = { ...ans, [k]: v };
@@ -199,7 +199,8 @@ function DoView({ u, next, onSaved, onOpen, onBack }: { u: NceUnit; next: NceUni
     const nMiss = { ...miss };
     const nSeen = { ...seen };
     for (const k of list) {
-      if (ok.has(k) || !ans[k]?.trim()) continue;
+      // 判过了、还没改的不再判：否则连点两下就算「错两次」，直接能看答案
+      if (ok.has(k) || !ans[k]?.trim() || seen[k]) continue;
       const i = Number(k.slice(1));
       const v = k[0] === "w" ? judgeWord(u.words[i].en, ans[k]) : judge(u.qs[i], ans[k]);
       nSeen[k] = v;
@@ -282,7 +283,7 @@ function DoView({ u, next, onSaved, onOpen, onBack }: { u: NceUnit; next: NceUni
         </div>
       </div>
       {left.length > 0 && (
-        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-3 border-t bg-background px-1 py-3">
+        <div className="sticky -bottom-2 -mx-1 flex flex-wrap items-center gap-3 border-t bg-background px-1 pt-3 pb-5">
           <Button size="lg" disabled={written.length === 0} onClick={() => check(left)}>
             对答案
           </Button>

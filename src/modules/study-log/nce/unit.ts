@@ -67,7 +67,7 @@ function workOf(m: Record<string, unknown>): NceWork | null {
 }
 
 export function lessonName(n: number): string {
-  return `L${n}–${n + 1}`;
+  return `L${n}-${n + 1}`; // 普通连字符：幼圆里的长横会和数字脱开
 }
 
 /** 全部课组，按课号 */
