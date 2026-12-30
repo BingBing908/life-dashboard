@@ -237,9 +237,16 @@ function Page() {
   // 今天视图：按当前时间自动定位的领域（可手动切换查看）
   // 周末（周六/日）不上班，隐藏「工作」域，时间轴只走周末该有的
   const isWeekend = todayNum === 6 || todayNum === 7;
-  const domains = DOMAINS.filter((d) => !(d.weekdaysOnly && isWeekend) && !(d.weekendOnly && !isWeekend))
-    // ⚠️ 今天一条都没有的 plan 域不上轴（否则工作日会冒出两个空「学习」跟上午的工作撞一起）
-    .filter((d) => d.source !== "plan" || domainItems(d, todays).length > 0)
+  const dayDomains = DOMAINS.filter((d) => !(d.weekdaysOnly && isWeekend) && !(d.weekendOnly && !isWeekend));
+  // ⚠️ 今天一条都没有的 plan 域不上轴（否则工作日会冒出两个空「学习」跟上午的工作撞一起）
+  const liveDomains = dayDomains.filter((d) => d.source !== "plan" || domainItems(d, todays).length > 0);
+  /**
+   * ⚠️⚠️ 这份列表**不能是空的**——下面的 `active` 默认它至少有一项。
+   * 周末没有工作域（weekdaysOnly），数据还没读出来的那一帧 `todays` 是空的 ⇒ 所有 plan 域都被上一行滤掉
+   * ⇒ 列表为空 ⇒ 整页白屏（2026-12-31 把日期拨到周末才查出来；工作日有工作域垫着所以一直没露）。
+   * 空的时候先拿当天第一个域垫着，数据到了自然换掉。
+   */
+  const domains = (liveDomains.length > 0 ? liveDomains : dayDomains.slice(0, 1))
     // ⚠️ 工作域的时段从**日程**读（单一来源，见 workWindowFromSchedule 的注释）。
     //    在这里一次性覆盖掉 start/end/timeLabel，下游（轴排序 / 红线定位 / 时段文字）全部不用改。
     .map((d) => {

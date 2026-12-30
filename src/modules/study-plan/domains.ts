@@ -92,9 +92,10 @@ export const DOMAINS: Domain[] = [
   // 晚上的英语（睡前复习、周六的本周复盘）。不要求写笔记才能打勾：睡前那段只回顾，写不出什么
   { key: "englishPM", name: "英语", start: 1320, time: "22:00", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: false, timeMin: 1080 },
   { key: "reading", name: "阅读", start: 1260, time: "21:00", color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "plan", tracks: ["reading"], noteRequired: true },
-  // 晚间：18:00 之后的 wellness 条目（到家练声、泡脚、睡前拉伸、揉腹）。
-  // 2027-01 从「睡前」改名：练声排在 18:15，叫睡前不合适。key 没动。
-  { key: "bedtime", name: "晚间", start: 1095, time: "18:15", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMin: 1080 },
+  // 晚上的 wellness 条目切成两个域（2027-01）：傍晚（到家练声，18:00–20:00）和睡前（泡脚、睡前拉伸、揉腹，20:00 之后）。
+  // 不切的话练声和揉腹在同一个域里，时段会显示成「18:15–22:50」，盖住整个晚上。
+  { key: "dusk", name: "傍晚", start: 1095, time: "18:15", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMin: 1080, timeMax: 1200 },
+  { key: "bedtime", name: "睡前", start: 1260, time: "21:00", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMin: 1200 },
 ];
 
 export function nowMinutes(): number {
@@ -276,7 +277,7 @@ export function autoDomainKey(domains: Domain[], items: PlanItem[], dayNum: numb
   }
   if (best) return best;
   // 兜底（今天一个带时段的条目都没有）：老锚点规则
-  let key = domains[0].key;
+  let key = domains[0]?.key ?? "";
   for (const d of domains) if (d.start <= now) key = d.key;
   return key;
 }
