@@ -1,4 +1,4 @@
-/** 时间轴用到的行和卡片：ThreeRowCard（当前）、ItemRow（本周）、CompactRow、就地编辑段落。 */
+/** 时间轴用到的行和卡片：ThreeRowCard（当前）、ItemRow（本周）、就地编辑段落。 */
 import { useState } from "react";
 import { ExternalLink, Play, Trash2 } from "lucide-react";
 import { DoneToggle, type PlanState } from "@/components/DoneToggle";
@@ -89,71 +89,6 @@ export function MiniBar({ done, total, color }: { done: number; total: number; c
         style={{ width: total > 0 ? `${(done / total) * 100}%` : 0, background: color }}
       />
     </span>
-  );
-}
-
-/* ColHead / DoneStrip 已删（2026-07-29）：按状态分栏那版被换成「单栏 + 换色沉底」，
-   已决定的条目不再压缩成窄条，所以这两个组件没有调用方了。历史做法见 git log。 */
-/** 「今天」紧凑清单的一行：时间｜标题｜详解截断｜状态键｜视频。刻意不放笔记框和详解全文——
- *  那是「当前」的活儿，这里只求一屏扫完 + 随手补勾。 */
-export function CompactRow({
-  title,
-  timeSlot,
-  detail,
-  url,
-  state,
-  canCheck,
-  onDone,
-  onSkip,
-  onClear,
-}: {
-  title: string;
-  timeSlot: string | null;
-  detail: string | null;
-  url: string | null;
-  state: PlanState;
-  canCheck: boolean;
-  onDone: () => void;
-  onSkip: () => void;
-  onClear: () => void;
-}) {
-  const done = state === "done";
-  const skip = state === "skip";
-  return (
-    // 已决定的只换底色（完成绿 / 未完成黄），行高不变、内容不压缩——跟「当前」的卡片同一套语言
-    <div
-      className={cn(
-        "grid items-center gap-3 border-b px-3 py-2 last:border-b-0",
-        done ? "bg-emerald-50/50" : skip ? "bg-amber-50/50" : "hover:bg-accent/30",
-      )}
-      style={{ gridTemplateColumns: "94px minmax(0,1fr) minmax(0,1.1fr) auto auto" }}
-    >
-      <span className="text-[11px] tabular-nums text-muted-foreground">{timeSlot ?? "—"}</span>
-      <span className={cn("truncate text-sm", done && "text-muted-foreground line-through decoration-1")}>
-        {title}
-      </span>
-      <span className="truncate text-xs text-muted-foreground">{detail ?? ""}</span>
-      <DoneToggle
-        state={state}
-        canComplete={canCheck}
-        disabledHint="先去「当前」写一句「做了什么」才能打勾"
-        size="sm"
-        onDone={onDone}
-        onSkip={onSkip}
-        onClear={onClear}
-      />
-      {url ? (
-        <button
-          onClick={() => openLink(url)}
-          className="shrink-0 rounded-md border px-2 py-1 text-xs text-primary hover:bg-accent"
-          title={url}
-        >
-          视频
-        </button>
-      ) : (
-        <span className="w-[42px]" />
-      )}
-    </div>
   );
 }
 

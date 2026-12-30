@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
+import { PAGE } from "@/lib/ui";
 import { addDays, formatDateCn, mondayOf, todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import { type AppModule } from "../types";
@@ -56,9 +56,7 @@ import {
 import { getMeals } from "../supplement/data";
 import { listAllEntries } from "../study-log/data";
 import { todayStudySummary } from "../study-log/entryState";
-import { SEMESTER_PLAN, SEMESTER_TARGET } from "./seed";
-import { RoadmapStages } from "./RoadmapStages";
-import { Collapse } from "@/components/Collapse";
+
 import {
   DAY_NAMES,
   DOMAINS,
@@ -74,7 +72,7 @@ import {
   slotStartMin,
   workWindowFromSchedule,
 } from "./domains";
-import { CompactRow, ItemRow, MiniBar, ThreeRowCard, TrackTag } from "./rows";
+import { ItemRow, MiniBar, ThreeRowCard } from "./rows";
 
 /**
  * ⚠️⚠️ **「原定计划不给删」那道锁 2026-09-22 拆掉了**（她原话：「为什么只有这一个是可以删掉的，
@@ -87,15 +85,13 @@ import { CompactRow, ItemRow, MiniBar, ThreeRowCard, TrackTag } from "./rows";
  * 想找那两个集合的历史原因（经期换名踩坑、足弓重建成孤儿行）翻 git log 这一行。
  */
 
-/** 四个视图 tab，进 hash 子路径（当前＝无子段，见 lib/hashRoute.ts 的约定）。
- *  **当前 / 今天 分工**（2026-07-28 Rosie 定）：
- *  「当前」＝此刻该干什么——竖线时间轴自动跟随时间 + 当前领域按状态分栏，进来就动手；
- *  「今天」＝全天一览——紧凑清单，一条一行、13 条一屏，用来扫和补勾（不放笔记框和详解）。
- *  ⚠️ 别让「今天」也去做整天时间轴，那就跟「当前」职责重了。 */
-/** ⚠️ 2026-09-20 Rosie：时间轴只留「当前」＝一日简览——今天/一周与日程重合、路线搬去了日程页。
- *  tab 按钮已从页面移除；这三个视图的代码分支和 URL（#/study-plan/today|week|roadmap）暂时保留，
- *  等用稳了再做删除大扫除（一次删干净涉及 ItemRow/weekChecks/Roadmap 引用一大串，别顺手删一半）。 */
-const PLAN_TABS = ["current", "today", "week", "roadmap"] as const;
+/** 两个视图，进 hash 子路径（当前＝无子段，见 lib/hashRoute.ts 的约定）：
+ *  「当前」＝此刻该干什么——全天轴自动跟随时间 + 当前领域的卡片，进来就动手；
+ *  「本周」＝七天的条目列表，给非今天的条目写说明、补勾过去的天。
+ *  原来还有「今天」（全天紧凑清单）和「路线」两个视图：2026-09-20 起页面上就没有入口了
+ *  （今天和日程周视图重合、路线搬去了日程页），2026-12-31 把代码删掉。
+ *  旧网址 #/study-plan/today、/roadmap 现在落到「当前」。 */
+const PLAN_TABS = ["current", "week"] as const;
 
 type PlanTab = (typeof PLAN_TABS)[number];
 
@@ -128,7 +124,7 @@ function Page() {
   const [items, setItems] = useState<PlanItem[]>([]);
   const [checkMap, setCheckMap] = useState<Map<string, CheckStatus>>(new Map());
   const [cycleStart, setCycleStart] = useState<string | null>(null);
-  // 四个 tab 进 URL（#/study-plan/today、/week、/roadmap；**当前＝无子段**，是默认视图）
+  // tab 进 URL（#/study-plan/week；**当前＝无子段**，是默认视图）
   // ——在任意 tab 里刷新都不再被弹回默认
   const [sub, navSub] = useSubPath("study-plan");
   const tab: PlanTab = (PLAN_TABS as readonly string[]).includes(sub[0])
@@ -854,159 +850,6 @@ function Page() {
             </div>
           </div>
         </>
-      ) : tab === "today" ? (
-        /* 「今天」＝全天紧凑清单：一条一行，13 条一屏扫完 + 随手补勾。
-           详解截断成一行、不放笔记框——要写笔记去「当前」（分工见 PLAN_TABS 注释）。 */
-        <div>
-          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-sm text-muted-foreground">{formatDateCn(today)}</p>
-            <span className="flex items-center gap-2 text-sm">
-              <span className="h-1.5 w-28 overflow-hidden rounded-full bg-muted">
-                <span
-                  className="block h-full rounded-full bg-primary transition-all"
-                  style={{ width: todays.length ? `${(doneCount / todays.length) * 100}%` : 0 }}
-                />
-              </span>
-              <span className="text-muted-foreground">
-                今日 <b className="font-medium text-foreground">{doneCount}</b>/{todays.length}
-              </span>
-            </span>
-            <span className="text-xs text-muted-foreground">
-              需要写「做了什么」才能打勾的（英语/学习/阅读），到「当前」里写
-            </span>
-          </div>
-
-          {/* A3 分组卡片（2026-07-29 Rosie 选）：每条线独立一张圆角卡、卡头用领域色，
-              视觉分组最清楚，一眼看出「这是运动那一块」。 */}
-          <div className="space-y-3">
-            {domains.map((d) => {
-              const p = domainProgress(d);
-              const isNow = d.key === autoKey;
-              const planRows = d.source === "plan" ? pendingFirst(domainItems(d, todays)) : [];
-              const todoRows = d.source === "todo" ? todaysWorkTodos() : [];
-              if (planRows.length === 0 && todoRows.length === 0) return null;
-              return (
-                <div
-                  key={d.key}
-                  className={cn(
-                    "overflow-hidden rounded-xl border bg-card",
-                    isNow && "ring-1",
-                  )}
-                  style={isNow ? { borderColor: d.color + "66", boxShadow: `0 0 0 1px ${d.color}33` } : undefined}
-                >
-                  <div
-                    className="flex items-center gap-2 border-b px-3 py-2"
-                    style={{ background: isNow ? d.tint : "color-mix(in oklab, var(--color-muted) 60%, transparent)" }}
-                  >
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: d.color }} />
-                    <span className="text-sm font-medium" style={{ color: d.textc }}>
-                      {d.name}
-                    </span>
-                    <span className="text-xs tabular-nums text-muted-foreground">{domainTimeLabel(d, todays)}</span>
-                    {isNow && <span className="text-xs text-red-500">← 现在</span>}
-                    <span className="ml-auto flex items-center gap-2">
-                      <span className="h-1 w-16 overflow-hidden rounded-full bg-background">
-                        <span
-                          className="block h-full rounded-full"
-                          style={{ width: p.total ? `${(p.done / p.total) * 100}%` : 0, background: d.color }}
-                        />
-                      </span>
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        {p.done}/{p.total}
-                      </span>
-                      <button
-                        onClick={() => {
-                          setSelected(d.key);
-                          setTab("current");
-                        }}
-                        className="text-xs text-primary hover:underline"
-                        title="去「当前」处理这一段（能写笔记、看详解）"
-                      >
-                        去处理 →
-                      </button>
-                    </span>
-                  </div>
-                  {planRows.map((i) => (
-                    <CompactRow
-                      key={i.id}
-                      title={i.title}
-                      timeSlot={i.time_slot}
-                      detail={i.detail}
-                      url={i.url}
-                      state={stateOf(i.id)}
-                      canCheck={!d.noteRequired || (notes[i.id] ?? "").trim().length > 0}
-                      onDone={() => setStatus(i, "done")}
-                      onSkip={() => setStatus(i, "skip")}
-                      onClear={() => setStatus(i, null)}
-                    />
-                  ))}
-                  {todoRows.map((t) => (
-                    <CompactRow
-                      key={t.id}
-                      title={t.title}
-                      timeSlot={null}
-                      detail={null}
-                      url={null}
-                      state={t.done ? "done" : "pending"}
-                      canCheck
-                      onDone={() => toggleWork(t)}
-                      onSkip={() => {}}
-                      onClear={() => toggleWork(t)}
-                    />
-                  ))}
-                </div>
-              );
-            })}
-            {todays.length === 0 && (
-              <p className="px-3 py-10 text-center text-sm text-muted-foreground">今天没有安排。</p>
-            )}
-          </div>
-        </div>
-      ) : tab === "roadmap" ? (
-        /* 「日程」已于 2026-09-18 拆成独立模块（modules/schedule），侧栏直接进。 */
-        <div className="mt-4 space-y-4">
-          {/* 冲刺路线（2026-09-01 起的主路线）：阶段目标 + 她自己写「实际做了什么」。
-              形态刻意不是预排周计划，理由在 roadmap.ts 顶部。 */}
-          <RoadmapStages />
-
-          <div className="rounded-lg border-l-4 border-primary bg-accent p-4 text-sm leading-relaxed text-accent-foreground">
-            {SEMESTER_TARGET}
-          </div>
-          {/* 旧版月度计划（7 月定的，含体重/运动线仍有效，但学习线是重定向前的）收进折叠区 */}
-          <Collapse title="7 月版月度计划（体重/运动线仍参考，学习线已被上面的冲刺路线取代）">
-          {SEMESTER_PLAN.map((m) => (
-            <section key={m.title} className={CARD}>
-              <div className="mb-2 flex flex-wrap items-baseline gap-2">
-                <h2 className={CARD_TITLE}>{m.title}</h2>
-                <span className="text-sm text-muted-foreground">{m.period}</span>
-                <span className="ml-auto rounded-full bg-red-50 px-3 py-0.5 text-sm text-red-700">
-                  {m.weight}
-                </span>
-              </div>
-              <div className="mb-3 grid gap-2 sm:grid-cols-2">
-                {(
-                  [
-                    ["sport", m.goals.sport],
-                    ["english", m.goals.english],
-                    ["cert", m.goals.cert],
-                    ["ai", m.goals.ai],
-                  ] as [Track, string][]
-                ).map(([t, text]) => (
-                  <div key={t} className="flex items-start gap-2 rounded-lg bg-muted/50 p-2.5">
-                    <TrackTag t={t} />
-                    <span className="min-w-0 flex-1 text-[13px] leading-snug">{text}</span>
-                  </div>
-                ))}
-              </div>
-              <ul className="space-y-1 text-[13px] text-muted-foreground">
-                {m.weeks.map((w) => (
-                  <li key={w}>· {w}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          </Collapse>
-        </div>
       ) : (
         <div className="mt-4 space-y-6">
           <p className="text-xs text-muted-foreground">
