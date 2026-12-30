@@ -12,6 +12,8 @@ export interface CodeTest {
   expect?: string;
   /** 必须用到的语法：AST 节点名（For / If / FunctionDef…）或 `call:len` */
   uses?: string;
+  /** 这条测试换用的文件（只写要换的那几个） */
+  files?: Record<string, string>;
 }
 
 export interface PyError {
@@ -152,6 +154,14 @@ export function explainError(e: PyError): string {
       return "程序还在等 input()，但是没有更多输入了。在下面的输入框里多写一行。";
     case "FileNotFoundError":
       return "找不到这个文件，检查文件名。";
+    case "ModuleNotFoundError":
+      return `没有叫「${name}」的模块，检查 import 后面的拼写。`;
+    case "ImportError":
+      return `那个模块里没有「${name}」，检查 import 后面的拼写。`;
+    case "JSONDecodeError":
+      return "这段文字不是正确的 JSON，json.loads 读不了。";
+    case "TimeoutError":
+      return "等太久没有回应。";
     case "RecursionError":
       return "函数一直在调用自己，停不下来。";
     default:

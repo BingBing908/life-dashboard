@@ -7,12 +7,16 @@
  *    真卡死（比如在 C 代码里）才轮到 runner.ts 的硬超时去杀掉 worker——杀了要重新加载，贵。
  */
 export const RUNNER_PY = String.raw`
-import sys, io, os, json, ast, math, builtins, shutil
+import sys, io, os, json, ast, math, builtins, shutil, importlib
 
 FN = "你的代码"
 WORK = "/home/pyodide/lab"
 MAX_OUT = 4000
 MAX_STEPS = 1000000
+
+# 题目可以带自己的 .py（比如假模型 model.py），让 import 找得到
+sys.path.insert(0, WORK)
+sys.dont_write_bytecode = True
 
 
 class _Stop(BaseException):
@@ -84,6 +88,11 @@ def _one(src, stdin_text, files, call=None, expect=None, echo=False):
     for name, text in (files or {}).items():
         with open(name, "w", encoding="utf-8") as f:
             f.write(text)
+    # 上一轮导入过的题目模块要忘掉，否则换了文件还在用旧的
+    for name, mod in list(sys.modules.items()):
+        if (getattr(mod, "__file__", None) or "").startswith(WORK):
+            del sys.modules[name]
+    importlib.invalidate_caches()
 
     lines = iter(stdin_text.split("\n") if stdin_text else [])
     out = _Out()
@@ -147,17 +156,19 @@ def lab(payload):
     run = _one(src, p.get("stdin") or "", files, echo=True)
     tests = []
     for t in p.get("tests") or []:
+        # 一条测试可以换掉其中几个文件，查她是不是真的在读文件
+        tf = {**files, **(t.get("files") or {})}
         r = {"name": t.get("name") or "", "pass": False, "want": None, "got": None, "err": None}
         if t.get("uses"):
             r["pass"] = _uses(src, t["uses"])
         elif t.get("call"):
-            o = _one(src, t.get("stdin") or "", files, t["call"], t["expect"])
+            o = _one(src, t.get("stdin") or "", tf, t["call"], t["expect"])
             r["err"] = o["err"]
             r["want"] = repr(eval(t["expect"], {}))
             r["got"] = o["value"]
             r["pass"] = o["err"] is None and bool(o["same"])
         else:
-            o = _one(src, t.get("stdin") or "", files)
+            o = _one(src, t.get("stdin") or "", tf)
             r["err"] = o["err"]
             r["want"] = _norm(t.get("out") or "")
             r["got"] = _norm(o["out"])

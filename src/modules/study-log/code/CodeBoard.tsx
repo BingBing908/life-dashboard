@@ -236,6 +236,14 @@ function ExercisePage({
         <div className={cn(CARD, "border-primary/40")}>
           <h3 className="mb-2 text-base font-semibold">题目</h3>
           <LessonText text={x.task} />
+          {Object.entries(x.files).map(([name, text]) => (
+            <div key={name} className="mt-3">
+              <p className="mb-1 text-xs text-muted-foreground">
+                带的文件 <span className="font-mono">{name}</span>
+              </p>
+              <CodeBlock code={text.replace(/\n$/, "")} />
+            </div>
+          ))}
           {hintN > 0 && (
             <ul className="mt-3 space-y-2">
               {x.hints.slice(0, hintN).map((h, i) => (

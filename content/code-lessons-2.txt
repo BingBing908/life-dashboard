@@ -1,0 +1,1172 @@
+=== 029 | 四、一排数据 | 把一排东西放在一起
+@lesson
+好几个同类的数据，可以放进一个**列表**：用方括号括起来，中间用逗号隔开。
+```
+cities = ["上海", "北京", "深圳"]
+print(cities[0])
+print(len(cities))
+```
+取第几项，在名字后面写方括号和编号。编号**从 0 开始**，所以 `cities[0]` 是第一个「上海」。
+`len` 告诉你一共几项，这里是 3。
+@task
+给好的列表里有几个值班的人。显示三行：第一个人的名字、第三个人的名字、一共几个人。人数那行写成 `共4人`。
+@starter
+people = ["小林", "阿青", "老周", "小吴"]
+@hints
+第一个是 `people[0]`，第三个就是 `people[2]`。
+人数放进 f 字符串：`f"共{len(people)}人"`。
+@solution
+people = ["小林", "阿青", "老周", "小吴"]
+print(people[0])
+print(people[2])
+print(f"共{len(people)}人")
+@tests
+{"name":"显示正确的三行","out":"小林\n老周\n共4人"}
+{"name":"用 len 数的人数","uses":"call:len"}
+=== 030 | 四、一排数据 | 一项一项拿出来
+@lesson
+`for` 可以直接走一遍列表，每一遍拿出一项：
+```
+cities = ["上海", "北京"]
+for c in cities:
+    print(f"{c}机房正常")
+```
+`c` 是自己起的名字，第一遍是上海，第二遍是北京。
+不用管编号，也不用管一共几项。
+@task
+列表里是几封邮件的标题。每个标题显示一行，前面加 `- `（一个减号、一个空格）。
+@starter
+titles = ["网络断了", "想改密码", "账单不对"]
+@hints
+`for t in titles:`，循环里面显示 `f"- {t}"`。
+@solution
+titles = ["网络断了", "想改密码", "账单不对"]
+for t in titles:
+    print(f"- {t}")
+@tests
+{"name":"显示正确的三行","out":"- 网络断了\n- 想改密码\n- 账单不对"}
+{"name":"用了 for 循环","uses":"For"}
+=== 031 | 四、一排数据 | 往列表里加东西
+@lesson
+先准备一个空列表 `[]`，再用 `append` 一项一项加到末尾：
+```
+names = []
+names.append("小林")
+names.append("阿青")
+print(names)
+print(len(names))
+```
+事先不知道会有几项的时候，就这么做。
+@task
+一直读客户名，读到 `结束` 就停。然后显示一共几个客户，再按读进来的顺序每行显示一个。比如：
+```
+共2个
+星河科技
+云上网络
+```
+@starter
+clients = []
+@stdin
+星河科技
+云上网络
+结束
+@hints
+`while True:` 里面先读，等于 `结束` 就 `break`，否则 `append`。
+循环结束后先显示 `len(clients)`，再用 `for` 走一遍。
+@solution
+clients = []
+while True:
+    name = input("客户名？")
+    if name == "结束":
+        break
+    clients.append(name)
+print(f"共{len(clients)}个")
+for c in clients:
+    print(c)
+@tests
+{"name":"两个客户","stdin":"星河科技\n云上网络\n结束","out":"共2个\n星河科技\n云上网络"}
+{"name":"三个客户","stdin":"甲\n乙\n丙\n结束","out":"共3个\n甲\n乙\n丙"}
+{"name":"一个都没有","stdin":"结束","out":"共0个"}
+=== 032 | 四、一排数据 | 总和、最大、排序
+@lesson
+对一列数字，常用的几件事 Python 都准备好了：
+```
+nums = [30, 12, 58]
+print(sum(nums))
+print(max(nums))
+print(min(nums))
+print(sorted(nums))
+```
+依次是总和 100、最大 58、最小 12、从小到大排好的 `[12, 30, 58]`。
+要从大到小：`sorted(nums, reverse=True)`。
+@task
+先读有几天（数字），再依次读每天处理了几封邮件。显示三行：总数、最多的一天、平均每天（留一位小数）。比如读 3、10、20、15：
+```
+共45封
+最多20封
+平均15.0封
+```
+@starter
+n = int(input("几天？"))
+nums = []
+@stdin
+3
+10
+20
+15
+@hints
+用 `for i in range(n):` 读 n 次，每次 `nums.append(int(input()))`。
+平均是 `sum(nums) / len(nums)`，留一位小数写 `:.1f`。
+@solution
+n = int(input("几天？"))
+nums = []
+for i in range(n):
+    nums.append(int(input("几封？")))
+print(f"共{sum(nums)}封")
+print(f"最多{max(nums)}封")
+print(f"平均{sum(nums) / len(nums):.1f}封")
+@tests
+{"name":"三天","stdin":"3\n10\n20\n15","out":"共45封\n最多20封\n平均15.0封"}
+{"name":"两天，除不尽","stdin":"3\n1\n1\n2","out":"共4封\n最多2封\n平均1.3封"}
+{"name":"只有一天","stdin":"1\n7","out":"共7封\n最多7封\n平均7.0封"}
+=== 033 | 四、一排数据 | 只要前几个
+@lesson
+方括号里写冒号，可以切出一段：
+```
+nums = [5, 6, 7, 8]
+print(nums[:2])
+print(nums[-1])
+```
+`nums[:2]` 是前 2 项 `[5, 6]`。`nums[-1]` 是最后一项 8，从后面数用负数。
+要的比有的多也不会报错，有几个给几个。
+@task
+列表里是几个客户这个月的流量。读一个数字 n，把流量从大到小排，显示前 n 名，每行一个。
+@starter
+usage = [320, 80, 560, 210, 450]
+n = int(input("看前几名？"))
+@stdin
+3
+@hints
+先排好：`ordered = sorted(usage, reverse=True)`。
+再走一遍 `ordered[:n]`。
+@solution
+usage = [320, 80, 560, 210, 450]
+n = int(input("看前几名？"))
+ordered = sorted(usage, reverse=True)
+for u in ordered[:n]:
+    print(u)
+@tests
+{"name":"前 3 名","stdin":"3","out":"560\n450\n320"}
+{"name":"第 1 名","stdin":"1","out":"560"}
+{"name":"要 9 个，只有 5 个","stdin":"9","out":"560\n450\n320\n210\n80"}
+=== 034 | 四、一排数据 | 把符合条件的挑出来
+@lesson
+准备一个空列表，走一遍原来的，符合条件的才加进去：
+```
+nums = [3, 12, 7, 20]
+big = []
+for n in nums:
+    if n >= 10:
+        big.append(n)
+print(big)
+```
+结果是 `[12, 20]`。原来的 `nums` 没有变。
+
+这个「空列表、循环、判断、加进去」的写法会一直用到。
+@task
+读一个词，从标题里挑出含有这个词的，每行显示一个。最后一行显示 `找到2条` 这样的条数。
+@starter
+titles = ["上海网络断了", "想改密码", "北京网络很慢", "账单不对"]
+word = input("找什么？")
+@stdin
+网络
+@hints
+判断用 `if word in t:`。
+先挑出来放进 `found`，再走一遍 `found` 显示，最后显示 `len(found)`。
+@solution
+titles = ["上海网络断了", "想改密码", "北京网络很慢", "账单不对"]
+word = input("找什么？")
+found = []
+for t in titles:
+    if word in t:
+        found.append(t)
+for t in found:
+    print(t)
+print(f"找到{len(found)}条")
+@tests
+{"name":"找 网络","stdin":"网络","out":"上海网络断了\n北京网络很慢\n找到2条"}
+{"name":"找 账单","stdin":"账单","out":"账单不对\n找到1条"}
+{"name":"找不到","stdin":"退款","out":"找到0条"}
+=== 035 | 四、一排数据 | 拆开和拼起来
+@lesson
+一行文字里用逗号隔着几样东西，`split` 把它拆成列表，`join` 反过来拼成一行：
+```
+line = "小林,售后,上海"
+parts = line.split(",")
+print(parts[1])
+print(" / ".join(parts))
+```
+第一行显示「售后」，第二行显示「小林 / 售后 / 上海」。
+`join` 前面写的是中间要夹什么。
+@task
+读一行用英文逗号隔开的标签，比如 `急,网络,上海`。去掉每个标签两头的空格，再用 ` | `（空格、竖线、空格）拼起来显示。
+@starter
+line = input("标签？")
+@stdin
+急, 网络 ,上海
+@hints
+拆开之后走一遍，每个用 `strip()` 去空格，加进新列表。
+最后 `" | ".join(新列表)`。
+@solution
+line = input("标签？")
+tags = []
+for t in line.split(","):
+    tags.append(t.strip())
+print(" | ".join(tags))
+@tests
+{"name":"带空格的","stdin":"急, 网络 ,上海","out":"急 | 网络 | 上海"}
+{"name":"没有空格","stdin":"a,b","out":"a | b"}
+{"name":"只有一个","stdin":" 账单 ","out":"账单"}
+=== 036 | 四、一排数据 | 小结：值班时长
+@lesson
+没有新东西。先想清楚要几个列表：原来的数据一个，挑出来的一个。
+@task
+读一行用英文逗号隔开的数字，是每个人这周的值班小时数，比如 `8,12,5,15`。显示三行：
+```
+共40小时
+最长15小时
+超过10小时的有2人
+```
+正好 10 小时不算超过。
+@starter
+line = input("每人几小时？")
+@stdin
+8,12,5,15
+@hints
+拆开以后每一项还是文字，要用 `int()` 转成数字再加进列表。
+超过 10 的另外挑进一个列表，最后数它有几项。
+@solution
+line = input("每人几小时？")
+hours = []
+for part in line.split(","):
+    hours.append(int(part))
+over = []
+for h in hours:
+    if h > 10:
+        over.append(h)
+print(f"共{sum(hours)}小时")
+print(f"最长{max(hours)}小时")
+print(f"超过10小时的有{len(over)}人")
+@tests
+{"name":"四个人","stdin":"8,12,5,15","out":"共40小时\n最长15小时\n超过10小时的有2人"}
+{"name":"正好 10 小时","stdin":"10,10","out":"共20小时\n最长10小时\n超过10小时的有0人"}
+{"name":"一个人","stdin":"11","out":"共11小时\n最长11小时\n超过10小时的有1人"}
+=== 037 | 五、按名字查数据 | 像查字典一样取值
+@lesson
+列表按编号取，**字典**按名字取。用花括号，每一对写成 `名字: 内容`：
+```
+phone = {"小林": "8001", "阿青": "8002"}
+print(phone["阿青"])
+```
+冒号左边叫**键**，右边叫**值**。给出键，拿到值。
+键要是不存在，会报错 `KeyError`。
+@task
+字典里是每个级别要在几小时内回复。读一个级别，显示 `P2要在4小时内回复` 这样一句。
+@starter
+hours = {"P1": 1, "P2": 4, "P3": 24}
+level = input("级别？")
+@stdin
+P2
+@hints
+`hours[level]` 就是对应的小时数。
+@solution
+hours = {"P1": 1, "P2": 4, "P3": 24}
+level = input("级别？")
+print(f"{level}要在{hours[level]}小时内回复")
+@tests
+{"name":"P2","stdin":"P2","out":"P2要在4小时内回复"}
+{"name":"P1","stdin":"P1","out":"P1要在1小时内回复"}
+{"name":"P3","stdin":"P3","out":"P3要在24小时内回复"}
+=== 038 | 五、按名字查数据 | 查不到怎么办
+@lesson
+键可能不存在的时候，用 `get`，第二个位置写查不到时给什么：
+```
+phone = {"小林": "8001"}
+print(phone.get("老周", "没登记"))
+```
+加一项、改一项，写法一样：
+```
+phone = {"小林": "8001"}
+phone["老周"] = "8003"
+phone["小林"] = "8009"
+print(phone)
+```
+@task
+字典里是客户和负责人。先读一个客户名，再读一个新负责人，把这个客户的负责人改成新的（没有这个客户就是新加一项）。
+然后再读一个客户名，显示他的负责人；查不到就显示 `没人负责`。
+@starter
+owner = {"星河科技": "小林", "云上网络": "阿青"}
+@stdin
+星河科技
+老周
+星河科技
+@hints
+改和加都是 `owner[name] = person`。
+最后用 `owner.get(who, "没人负责")`。
+@solution
+owner = {"星河科技": "小林", "云上网络": "阿青"}
+name = input("改哪个客户？")
+person = input("换成谁？")
+owner[name] = person
+who = input("查哪个客户？")
+print(owner.get(who, "没人负责"))
+@tests
+{"name":"改了再查","stdin":"星河科技\n老周\n星河科技","out":"老周"}
+{"name":"新加一个再查","stdin":"新客户\n小吴\n新客户","out":"小吴"}
+{"name":"查没改过的","stdin":"星河科技\n老周\n云上网络","out":"阿青"}
+{"name":"查不到","stdin":"星河科技\n老周\n不存在","out":"没人负责"}
+=== 039 | 五、按名字查数据 | 把字典走一遍
+@lesson
+用 `.items()`，每一遍同时拿到键和值：
+```
+stock = {"鼠标": 5, "键盘": 0}
+for name, n in stock.items():
+    print(f"{name}还有{n}个")
+```
+`for` 后面有两个名字，第一个接键，第二个接值。
+@task
+字典里是每个人今天处理了几封。每人显示一行 `小林：12封`，最后一行显示总数 `合计：37封`。
+@starter
+done = {"小林": 12, "阿青": 18, "老周": 7}
+@hints
+循环外准备 `total = 0`，每一遍加上这个人的数量。
+@solution
+done = {"小林": 12, "阿青": 18, "老周": 7}
+total = 0
+for name, n in done.items():
+    print(f"{name}：{n}封")
+    total = total + n
+print(f"合计：{total}封")
+@tests
+{"name":"显示正确","out":"小林：12封\n阿青：18封\n老周：7封\n合计：37封"}
+{"name":"用了 items","uses":"call:items"}
+=== 040 | 五、按名字查数据 | 数一数每种有几个
+@lesson
+想知道每种东西各有几个，用字典记数：键是种类，值是到目前为止的个数。
+```
+counts = {}
+for x in ["苹果", "梨", "苹果"]:
+    counts[x] = counts.get(x, 0) + 1
+print(counts)
+```
+第一次见到「苹果」，`get` 查不到，给 0，加 1 变成 1。第二次见到，1 加 1 变成 2。
+@task
+读一行用英文逗号隔开的邮件类别，数出每种几封。按第一次出现的顺序，每种一行，写成 `攻击 2`。
+@starter
+kinds = input("类别？").split(",")
+@stdin
+攻击,垃圾邮件,攻击,钓鱼
+@hints
+先照上面的写法把 `counts` 数出来。
+再用 `for k, n in counts.items():` 显示。
+@solution
+kinds = input("类别？").split(",")
+counts = {}
+for k in kinds:
+    counts[k] = counts.get(k, 0) + 1
+for k, n in counts.items():
+    print(k, n)
+@tests
+{"name":"四封三种","stdin":"攻击,垃圾邮件,攻击,钓鱼","out":"攻击 2\n垃圾邮件 1\n钓鱼 1"}
+{"name":"全是一种","stdin":"钓鱼,钓鱼,钓鱼","out":"钓鱼 3"}
+=== 041 | 五、按名字查数据 | 一条记录就是一个字典
+@lesson
+表格里的一行可以写成一个字典，整张表就是**装着字典的列表**：
+```
+rows = [
+    {"name": "小林", "team": "售后"},
+    {"name": "阿青", "team": "网络"},
+]
+for r in rows:
+    print(r["name"], r["team"])
+```
+`r` 每一遍是一整行，再用键取出其中一格。
+以后读到的数据，大多数都长这样。
+@task
+列表里是几张工单。读一个状态，显示这个状态的工单，每行写成 `102 上海网络断了`（编号、空格、标题）。一张都没有就显示 `没有`。
+@starter
+tickets = [
+    {"id": 101, "title": "想改密码", "status": "关闭"},
+    {"id": 102, "title": "上海网络断了", "status": "处理中"},
+    {"id": 103, "title": "账单不对", "status": "处理中"},
+]
+want = input("看哪种状态？")
+@stdin
+处理中
+@hints
+走一遍 `tickets`，判断 `t["status"] == want`。
+准备一个 `count = 0`，显示一张就加 1；最后如果还是 0，就显示 `没有`。
+@solution
+tickets = [
+    {"id": 101, "title": "想改密码", "status": "关闭"},
+    {"id": 102, "title": "上海网络断了", "status": "处理中"},
+    {"id": 103, "title": "账单不对", "status": "处理中"},
+]
+want = input("看哪种状态？")
+count = 0
+for t in tickets:
+    if t["status"] == want:
+        print(t["id"], t["title"])
+        count = count + 1
+if count == 0:
+    print("没有")
+@tests
+{"name":"处理中","stdin":"处理中","out":"102 上海网络断了\n103 账单不对"}
+{"name":"关闭","stdin":"关闭","out":"101 想改密码"}
+{"name":"没有的状态","stdin":"新建","out":"没有"}
+=== 042 | 五、按名字查数据 | 小结：每个客户花了多少
+@lesson
+没有新东西。这道把两件事合起来：走一遍记录，同时用字典累加。
+数个数时每次加 1，算总额时每次加这一行的金额，别的都一样。
+@task
+列表里是几笔订单。按客户把金额加起来，每个客户一行，写成 `星河科技：500元`。然后显示花得最多的客户：`最多：星河科技`。
+@starter
+orders = [
+    {"client": "星河科技", "amount": 300},
+    {"client": "云上网络", "amount": 450},
+    {"client": "星河科技", "amount": 200},
+]
+@hints
+累加：`totals[c] = totals.get(c, 0) + o["amount"]`。
+找最多的：准备 `top = ""` 和 `top_amount = 0`，走一遍 `totals`，比它大就换掉。
+@solution
+orders = [
+    {"client": "星河科技", "amount": 300},
+    {"client": "云上网络", "amount": 450},
+    {"client": "星河科技", "amount": 200},
+]
+totals = {}
+for o in orders:
+    c = o["client"]
+    totals[c] = totals.get(c, 0) + o["amount"]
+top = ""
+top_amount = 0
+for c, a in totals.items():
+    print(f"{c}：{a}元")
+    if a > top_amount:
+        top = c
+        top_amount = a
+print(f"最多：{top}")
+@tests
+{"name":"显示正确","out":"星河科技：500元\n云上网络：450元\n最多：星河科技"}
+{"name":"用了循环","uses":"For"}
+=== 043 | 六、自己做功能 | 做一个自己的功能
+@lesson
+`print`、`len` 都是别人做好的功能，叫**函数**。用 `def` 可以做自己的：
+```
+def double(n):
+    return n * 2
+
+print(double(5))
+print(double(21))
+```
+括号里的 `n` 是用的人给进来的东西。`return` 后面是交回去的结果。
+只写 `def` 什么都不会发生，要像 `double(5)` 这样用它，它才运行。
+@task
+做一个函数 `to_minutes(hours)`，给它小时数，交回分钟数。这道会直接调用你的函数来检查。
+@starter
+def to_minutes(hours):
+@hints
+函数里面只要一行：`return` 后面写算式。记得往里缩进。
+@solution
+def to_minutes(hours):
+    return hours * 60
+
+print(to_minutes(2))
+@tests
+{"name":"2 小时","call":"to_minutes(2)","expect":"120"}
+{"name":"0 小时","call":"to_minutes(0)","expect":"0"}
+{"name":"1.5 小时","call":"to_minutes(1.5)","expect":"90.0"}
+=== 044 | 六、自己做功能 | 交回去，不是显示出来
+@lesson
+`print` 是给人看的，`return` 是交给程序接着用的。
+```
+def add(a, b):
+    return a + b
+
+total = add(3, 4)
+print(total * 10)
+```
+要是函数里写的是 `print(a + b)`，屏幕上会有 7，可是 `total` 里什么都没有，后面就没法算了。
+
+函数能收几样东西，用逗号隔开，给的时候按顺序对上。
+@task
+做一个函数 `price(unit, count)`，交回总价：单价乘数量；数量满 10 个（含 10）打九折。
+@starter
+def price(unit, count):
+@hints
+先算 `total = unit * count`。
+满 10 个再乘 0.9，最后 `return total`。
+@solution
+def price(unit, count):
+    total = unit * count
+    if count >= 10:
+        total = total * 0.9
+    return total
+
+print(price(5, 10))
+@tests
+{"name":"5 元买 2 个","call":"price(5, 2)","expect":"10"}
+{"name":"5 元买 10 个","call":"price(5, 10)","expect":"45.0"}
+{"name":"20 元买 9 个","call":"price(20, 9)","expect":"180"}
+{"name":"用了 return","uses":"Return"}
+=== 045 | 六、自己做功能 | 不给就用默认的
+@lesson
+有些东西大多数时候都一样，可以先写好默认值，用的时候不给也行：
+```
+def hello(name, greeting="你好"):
+    return f"{greeting}，{name}"
+
+print(hello("小林"))
+print(hello("小林", "早上好"))
+```
+有默认值的要放在后面。
+@task
+做一个函数 `shorten(text, limit=10)`：文字不超过 `limit` 个字就原样交回；超过了，就交回前 `limit` 个字，后面加 `…`。
+@starter
+def shorten(text, limit=10):
+@hints
+文字和列表一样能数、能切：`len(text)`、`text[:limit]`。
+省略号 `…` 从题目里复制就行。
+@solution
+def shorten(text, limit=10):
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "…"
+
+print(shorten("上海机房的网络从早上开始就断了"))
+@tests
+{"name":"很短，原样","call":"shorten('网络断了')","expect":"'网络断了'"}
+{"name":"正好 10 个字","call":"shorten('一二三四五六七八九十')","expect":"'一二三四五六七八九十'"}
+{"name":"超过 10 个字","call":"shorten('一二三四五六七八九十多')","expect":"'一二三四五六七八九十…'"}
+{"name":"自己指定 3 个字","call":"shorten('网络断了', 3)","expect":"'网络断…'"}
+=== 046 | 六、自己做功能 | 回答是或不是
+@lesson
+函数可以交回 `True`（是）或 `False`（不是），然后直接放在 `if` 后面用：
+```
+def is_big(n):
+    return n >= 100
+
+if is_big(250):
+    print("大单")
+```
+`n >= 100` 本身就会算出 True 或 False，不用再写 if。
+
+函数碰到 `return` 马上结束，后面的不再执行。所以可以先把不行的情况挡掉。
+@task
+做一个函数 `valid_email(text)`，简单检查像不像邮箱：
+有空格，不行；没有 `@`，不行；`@` 在最前面，不行；其余都行。交回 True 或 False。
+@starter
+def valid_email(text):
+@hints
+一条一条挡：`if " " in text:` 就 `return False`。
+是不是在最前面，用 `text.startswith("@")`。
+@solution
+def valid_email(text):
+    if " " in text:
+        return False
+    if "@" not in text:
+        return False
+    if text.startswith("@"):
+        return False
+    return True
+
+print(valid_email("rose@mail.com"))
+@tests
+{"name":"正常的邮箱","call":"valid_email('rose@mail.com')","expect":"True"}
+{"name":"没有 @","call":"valid_email('rose.mail.com')","expect":"False"}
+{"name":"中间有空格","call":"valid_email('rose @mail.com')","expect":"False"}
+{"name":"@ 在最前面","call":"valid_email('@mail.com')","expect":"False"}
+=== 047 | 六、自己做功能 | 函数里用另一个函数
+@lesson
+大的事情拆成几个小函数，每个只管一件，再拼起来：
+```
+def clean(text):
+    return text.strip().lower()
+
+def is_spam(text):
+    return "spam" in clean(text)
+
+print(is_spam("  About SPAM "))
+```
+`is_spam` 不用管怎么清理，交给 `clean`。以后要改清理的办法，只改一处。
+@task
+做两个函数：
+`clean(name)` 去掉两头空格，并转成小写。
+`same_client(a, b)` 用 `clean` 处理两个名字，一样就交回 True，不一样交回 False。
+@starter
+def clean(name):
+
+def same_client(a, b):
+@hints
+`clean` 和上面例子里的一样。
+第二个函数只要一行：`return clean(a) == clean(b)`。
+@solution
+def clean(name):
+    return name.strip().lower()
+
+def same_client(a, b):
+    return clean(a) == clean(b)
+
+print(same_client(" Acme", "ACME "))
+@tests
+{"name":"clean 去空格转小写","call":"clean('  Acme ')","expect":"'acme'"}
+{"name":"大小写和空格不同，算同一个","call":"same_client(' Acme', 'ACME ')","expect":"True"}
+{"name":"不同的客户","call":"same_client('Acme', 'Nova')","expect":"False"}
+{"name":"same_client 里用到了 clean","uses":"call:clean"}
+=== 048 | 六、自己做功能 | 小结：给一批邮件分类
+@lesson
+没有新东西。处理一批数据的程序，大多是这个样子：一个函数管「一条怎么处理」，另一个函数管「把所有的走一遍」。
+@task
+做两个函数：
+`classify(title)`：转成小写后，含 `phishing` 交回 `钓鱼`；含 `ddos` 交回 `攻击`；含 `spam` 交回 `垃圾邮件`；都没有交回 `人工看`。按这个先后判断。
+`summary(titles)`：给一列标题，交回一个字典，写明每类有几封。
+@starter
+def classify(title):
+
+def summary(titles):
+@hints
+`classify` 里先 `t = title.lower()`，再依次判断，每种直接 `return`。
+`summary` 用第 40 道的数数写法，键是 `classify(t)` 的结果。
+@solution
+def classify(title):
+    t = title.lower()
+    if "phishing" in t:
+        return "钓鱼"
+    if "ddos" in t:
+        return "攻击"
+    if "spam" in t:
+        return "垃圾邮件"
+    return "人工看"
+
+def summary(titles):
+    counts = {}
+    for title in titles:
+        k = classify(title)
+        counts[k] = counts.get(k, 0) + 1
+    return counts
+
+print(summary(["Spam report", "DDoS now", "spam again"]))
+@tests
+{"name":"钓鱼排在最前","call":"classify('SPAM and Phishing')","expect":"'钓鱼'"}
+{"name":"认不出来的","call":"classify('hello')","expect":"'人工看'"}
+{"name":"数一批","call":"summary(['Spam report', 'DDoS now', 'spam again'])","expect":"{'垃圾邮件': 2, '攻击': 1}"}
+{"name":"一封都没有","call":"summary([])","expect":"{}"}
+=== 049 | 七、出错和文件 | 出错了也别停下
+@lesson
+`int("abc")` 会报错，整个程序就停了。把可能出错的放进 `try`，出错时改走 `except`：
+```
+text = "abc"
+try:
+    n = int(text)
+    print(n + 1)
+except ValueError:
+    print("这不是数字")
+```
+`ValueError` 是错误的名字，就是报错信息里冒号前面那个词。写清楚名字，只接这一种，别的错误照样会报出来。
+@task
+做一个函数 `to_int(text)`：能转成整数就交回整数，转不了就交回 0。
+再读一行用英文逗号隔开的内容，用它把每一项转成数字加起来，显示总和。
+@starter
+def to_int(text):
+@stdin
+3,abc,4
+@hints
+`try` 里面 `return int(text)`，`except ValueError:` 里面 `return 0`。
+@solution
+def to_int(text):
+    try:
+        return int(text)
+    except ValueError:
+        return 0
+
+total = 0
+for part in input("数字？").split(","):
+    total = total + to_int(part)
+print(total)
+@tests
+{"name":"能转的","stdin":"1","call":"to_int('12')","expect":"12"}
+{"name":"转不了的","stdin":"1","call":"to_int('没填')","expect":"0"}
+{"name":"3,abc,4","stdin":"3,abc,4","out":"7"}
+{"name":"全都能转","stdin":"10,20","out":"30"}
+=== 050 | 七、出错和文件 | 读一个文件
+@lesson
+这道题带了一个文件 `mails.txt`，下面能看到内容。读它：
+```
+with open("mails.txt", encoding="utf-8") as f:
+    for line in f:
+        print(line.strip())
+```
+`with` 那一段结束，文件会自动关好。`encoding="utf-8"` 是为了中文不乱码。
+每一行末尾带着换行，用 `strip()` 去掉。
+@task
+读 `mails.txt`，跳过空行，给每一行编号显示，写成 `1. 网络断了`。最后一行显示 `共3封`。
+@starter
+with open("mails.txt", encoding="utf-8") as f:
+@file mails.txt
+网络断了
+想改密码
+
+账单不对
+@hints
+循环外准备 `n = 0`。每行先 `text = line.strip()`，如果 `text == ""` 就 `continue` 跳过这一行。
+不是空行就 `n = n + 1`，再显示。
+@solution
+n = 0
+with open("mails.txt", encoding="utf-8") as f:
+    for line in f:
+        text = line.strip()
+        if text == "":
+            continue
+        n = n + 1
+        print(f"{n}. {text}")
+print(f"共{n}封")
+@tests
+{"name":"题目里的文件","out":"1. 网络断了\n2. 想改密码\n3. 账单不对\n共3封"}
+{"name":"换一个文件","files":{"mails.txt":"\n想退款\n"},"out":"1. 想退款\n共1封"}
+=== 051 | 七、出错和文件 | 写一个文件
+@lesson
+打开时多写一个 `"w"`，就是要往里写：
+```
+with open("note.txt", "w", encoding="utf-8") as f:
+    f.write("第一行\n")
+    f.write("第二行\n")
+```
+`\n` 是换行，`write` 不会替你加。
+`"w"` 会把原来的内容**清掉重写**。只想接在后面，换成 `"a"`。
+@task
+读 `todo.txt`，把含有 `急` 的行写进新文件 `urgent.txt`，一行一条。然后在屏幕上显示写了几条：`写了2条`。
+@starter
+urgent = []
+@file todo.txt
+急：上海网络断了
+改密码
+急：账单付不了
+@hints
+先读文件，把含 `急` 的行放进 `urgent`。
+再打开 `urgent.txt` 写：`f.write(u + "\n")`。
+@solution
+urgent = []
+with open("todo.txt", encoding="utf-8") as f:
+    for line in f:
+        text = line.strip()
+        if "急" in text:
+            urgent.append(text)
+with open("urgent.txt", "w", encoding="utf-8") as f:
+    for u in urgent:
+        f.write(u + "\n")
+print(f"写了{len(urgent)}条")
+@tests
+{"name":"屏幕上显示几条","out":"写了2条"}
+{"name":"文件里的内容对","call":"open('urgent.txt', encoding='utf-8').read().split()","expect":"['急：上海网络断了', '急：账单付不了']"}
+{"name":"一条急的都没有","files":{"todo.txt":"改密码\n"},"out":"写了0条"}
+=== 052 | 七、出错和文件 | 读表格
+@lesson
+Excel 能存成 `.csv`：第一行是列名，下面每行用逗号隔开。
+Python 有现成的工具读它，用 `import` 拿来：
+```
+import csv
+
+with open("orders.csv", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        print(row["client"], row["amount"])
+```
+`row` 就是第 41 道那种字典，键是列名。
+读出来的**全是文字**，要算数得先用 `int()`。
+@task
+读 `orders.csv`，按客户把金额加起来，每个客户一行：`星河科技：500元`。
+@starter
+import csv
+
+totals = {}
+@file orders.csv
+client,amount
+星河科技,300
+云上网络,450
+星河科技,200
+@hints
+和第 42 道一样累加，只是金额要写成 `int(row["amount"])`。
+读完以后，再走一遍 `totals.items()` 显示。
+@solution
+import csv
+
+totals = {}
+with open("orders.csv", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        c = row["client"]
+        totals[c] = totals.get(c, 0) + int(row["amount"])
+for c, a in totals.items():
+    print(f"{c}：{a}元")
+@tests
+{"name":"题目里的表格","out":"星河科技：500元\n云上网络：450元"}
+{"name":"换一张表格","files":{"orders.csv":"client,amount\n甲,1\n乙,2\n甲,3\n"},"out":"甲：4元\n乙：2元"}
+=== 053 | 七、出错和文件 | 程序之间的通用格式
+@lesson
+程序和程序之间传数据，最常用的是 **JSON**。它是一段文字，长得很像字典。
+```
+import json
+
+text = '{"name": "小林", "days": 3}'
+data = json.loads(text)
+print(data["days"] + 1)
+
+print(json.dumps({"ok": True, "city": "上海"}, ensure_ascii=False))
+```
+`loads` 把文字变成字典，`dumps` 把字典变成文字。
+`ensure_ascii=False` 是为了中文照原样显示。
+@task
+读一行 JSON，里面有 `title` 和 `count`。把 `count` 加 1，再加一个键 `checked`，值是 `True`，然后用 `dumps` 显示出来（带上 `ensure_ascii=False`）。
+@starter
+import json
+
+text = input("JSON？")
+@stdin
+{"title": "网络断了", "count": 2}
+@hints
+`data = json.loads(text)` 之后，它就是普通的字典。
+加一个键：`data["checked"] = True`。
+@solution
+import json
+
+text = input("JSON？")
+data = json.loads(text)
+data["count"] = data["count"] + 1
+data["checked"] = True
+print(json.dumps(data, ensure_ascii=False))
+@tests
+{"name":"网络断了","stdin":"{\"title\": \"网络断了\", \"count\": 2}","out":"{\"title\": \"网络断了\", \"count\": 3, \"checked\": true}"}
+{"name":"换一条","stdin":"{\"title\": \"退款\", \"count\": 0}","out":"{\"title\": \"退款\", \"count\": 1, \"checked\": true}"}
+=== 054 | 七、出错和文件 | 小结：表格进，报告出
+@lesson
+没有新东西。读一张表，跳过坏数据，算出结果，存成文件。很多公司里的小工具就是这几步。
+@task
+`tickets.csv` 里是每张工单花了几分钟。有的 `minutes` 没填或者乱填，跳过这样的行，记下跳过几行。
+算出有效的几张、平均几分钟（整数，用 `//`），存进 `report.json`，三个键是 `count`、`average`、`skipped`。
+屏幕上显示 `有效3张，跳过1张`。每次至少有一张是有效的。
+@starter
+import csv
+import json
+
+minutes = []
+skipped = 0
+@file tickets.csv
+id,minutes
+101,30
+102,没填
+103,20
+104,41
+@hints
+每行 `try` 里面 `minutes.append(int(row["minutes"]))`，`except ValueError:` 里面 `skipped = skipped + 1`。
+写 JSON 文件：打开 `report.json` 之后 `f.write(json.dumps(report))`。
+@solution
+import csv
+import json
+
+minutes = []
+skipped = 0
+with open("tickets.csv", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        try:
+            minutes.append(int(row["minutes"]))
+        except ValueError:
+            skipped = skipped + 1
+report = {
+    "count": len(minutes),
+    "average": sum(minutes) // len(minutes),
+    "skipped": skipped,
+}
+with open("report.json", "w", encoding="utf-8") as f:
+    f.write(json.dumps(report))
+print(f"有效{len(minutes)}张，跳过{skipped}张")
+@tests
+{"name":"屏幕上的显示","out":"有效3张，跳过1张"}
+{"name":"report.json 的内容","call":"__import__('json').loads(open('report.json', encoding='utf-8').read())","expect":"{'count': 3, 'average': 30, 'skipped': 1}"}
+{"name":"换一张表","files":{"tickets.csv":"id,minutes\n1,10\n2,\n3,x\n"},"out":"有效1张，跳过2张"}
+=== 055 | 八、和模型说话 | 第一次调用模型
+@lesson
+这一段练怎么在程序里用模型。这里的模型是**假的**，写在 `model.py` 里，不联网、不花钱，回答是固定套路。但调用它的写法和真的差不多：
+```
+from model import ask
+
+reply = ask("用一句话总结：上海机房断网了")
+print(reply)
+```
+`from model import ask` 的意思是：从 `model.py` 里把 `ask` 这个函数拿来用。
+给它的那段文字叫**提示词**，它交回来的是一段文字。
+@task
+读客户说的话，前面加上 `用一句话总结：` 发给模型，显示 `模型说：` 加上它的回答。
+@starter
+from model import ask
+
+text = input("客户说了什么？")
+@stdin
+账单多扣了钱，请查一下
+@file model.py
+# 假的模型：只会一招，把客户的话截短
+def ask(prompt):
+    if not prompt.startswith("用一句话总结："):
+        return "请告诉我要做什么。"
+    text = prompt.replace("用一句话总结：", "")
+    return "客户在说" + text[:6]
+@hints
+提示词用 f 字符串拼：`f"用一句话总结：{text}"`。
+@solution
+from model import ask
+
+text = input("客户说了什么？")
+reply = ask(f"用一句话总结：{text}")
+print(f"模型说：{reply}")
+@tests
+{"name":"账单","stdin":"账单多扣了钱，请查一下","out":"模型说：客户在说账单多扣了钱"}
+{"name":"断网","stdin":"网络断了","out":"模型说：客户在说网络断了"}
+{"name":"真的调用了模型","uses":"call:ask"}
+=== 056 | 八、和模型说话 | 把提示词写成函数
+@lesson
+真正用的提示词有好几行：要做什么、有哪些选项、怎么回答、内容是什么。写成一个函数，改起来只动一处。
+
+几行的文字用三个引号括起来，前面加 `f` 照样能放变量：
+```
+def build(text):
+    return f"""把下面的邮件翻译成中文。
+只给译文。
+邮件：{text}"""
+
+print(build("Hello"))
+```
+注意第二行以后要顶着最左边写，不然空格也会进到文字里。
+@task
+做一个函数 `build_prompt(text, kinds)`，`kinds` 是一个列表。交回三行文字：
+```
+把邮件分到其中一类：攻击、钓鱼
+只回答类别的名字。
+邮件：网站打不开了
+```
+类别之间用顿号 `、` 连接。
+@starter
+def build_prompt(text, kinds):
+@hints
+先把类别拼起来：`names = "、".join(kinds)`。
+再用三引号的 f 字符串写三行。
+@solution
+def build_prompt(text, kinds):
+    names = "、".join(kinds)
+    return f"""把邮件分到其中一类：{names}
+只回答类别的名字。
+邮件：{text}"""
+
+print(build_prompt("网站打不开了", ["攻击", "钓鱼"]))
+@tests
+{"name":"两类","call":"build_prompt('网站打不开了', ['攻击', '钓鱼'])","expect":"'把邮件分到其中一类：攻击、钓鱼\\n只回答类别的名字。\\n邮件：网站打不开了'"}
+{"name":"三类","call":"build_prompt('hi', ['甲', '乙', '丙'])","expect":"'把邮件分到其中一类：甲、乙、丙\\n只回答类别的名字。\\n邮件：hi'"}
+=== 057 | 八、和模型说话 | 让模型按格式回答
+@lesson
+模型回一大段话，程序很难用。所以要求它按 JSON 回答，再用第 53 道的 `json.loads` 变成字典：
+```
+import json
+
+reply = '{"kind": "攻击", "urgent": true}'
+data = json.loads(reply)
+if data["urgent"]:
+    print("马上处理：" + data["kind"])
+```
+JSON 里的 `true`，变成字典以后是 `True`。
+@task
+读一封邮件，交给 `ask`（邮件原文直接给它就行，这个假模型会回 JSON）。
+如果 `urgent` 是真的，显示 `【急】攻击`；不是就只显示类别。
+@starter
+import json
+from model import ask
+
+mail = input("邮件？")
+@stdin
+我们正在被 DDoS 攻击
+@file model.py
+# 假的模型：看到 DDoS 就说是攻击，而且急
+def ask(prompt):
+    if "ddos" in prompt.lower():
+        return '{"kind": "攻击", "urgent": true}'
+    return '{"kind": "其他", "urgent": false}'
+@hints
+`data = json.loads(ask(mail))`。
+判断写 `if data["urgent"]:` 就够了。
+@solution
+import json
+from model import ask
+
+mail = input("邮件？")
+data = json.loads(ask(mail))
+if data["urgent"]:
+    print("【急】" + data["kind"])
+else:
+    print(data["kind"])
+@tests
+{"name":"DDoS，急","stdin":"我们正在被 DDoS 攻击","out":"【急】攻击"}
+{"name":"普通邮件","stdin":"请问怎么改密码","out":"其他"}
+=== 058 | 八、和模型说话 | 模型不守规矩的时候
+@lesson
+要求了 JSON，模型有时还是会回别的，比如「好的，这封邮件是……」。这时 `json.loads` 会报错，而且报的就是一种 `ValueError`，用第 49 道的办法接住：
+```
+import json
+
+try:
+    data = json.loads("好的，我来看看")
+except ValueError:
+    print("格式不对")
+```
+还有一种情况：格式对，但类别不在你给的几种里。也要检查。
+用模型的程序，**拿不准的一律交给人**。
+@task
+做一个函数 `classify(mail)`：
+调用 `ask(mail)`，解析出 `kind`；如果格式不对，或者 `kind` 不在 `KINDS` 里，交回 `人工看`；否则交回 `kind`。
+@starter
+import json
+from model import ask
+
+KINDS = ["攻击", "钓鱼", "垃圾邮件"]
+
+def classify(mail):
+@file model.py
+# 假的模型：故意有时候不守规矩
+def ask(prompt):
+    if "攻击" in prompt:
+        return '{"kind": "攻击"}'
+    if "链接" in prompt:
+        return '{"kind": "钓鱼"}'
+    if "你好" in prompt:
+        return "好的，这封邮件是在打招呼。"
+    return '{"kind": "不知道"}'
+@hints
+`try` 里面只放 `data = json.loads(ask(mail))`，`except ValueError:` 里面 `return "人工看"`。
+后面再判断 `if data["kind"] not in KINDS:`。
+@solution
+import json
+from model import ask
+
+KINDS = ["攻击", "钓鱼", "垃圾邮件"]
+
+def classify(mail):
+    try:
+        data = json.loads(ask(mail))
+    except ValueError:
+        return "人工看"
+    if data["kind"] not in KINDS:
+        return "人工看"
+    return data["kind"]
+
+print(classify("服务器被攻击了"))
+@tests
+{"name":"正常的回答","call":"classify('服务器被攻击了')","expect":"'攻击'"}
+{"name":"另一种正常的","call":"classify('请点这个链接')","expect":"'钓鱼'"}
+{"name":"回的不是 JSON","call":"classify('你好')","expect":"'人工看'"}
+{"name":"类别不在名单里","call":"classify('今天天气')","expect":"'人工看'"}
+=== 059 | 八、和模型说话 | 没回应就再试一次
+@lesson
+真的模型要联网，有时会等不到回答，报 `TimeoutError`。常见做法是再试几次，还不行就放下：
+```
+for i in range(3):
+    print(f"第{i + 1}次")
+    if i == 1:
+        print("成功了")
+        break
+else:
+    print("三次都没成功")
+```
+`for` 后面也能跟 `else`：循环**没有**被 `break` 打断，才会走到它。
+@task
+问模型 `在吗`，最多试 3 次。
+每次等不到（`TimeoutError`），显示 `第1次没回应`；有回答就显示回答，然后停下。
+3 次都没有，最后显示 `先放着，晚点再试`。
+@starter
+from model import ask
+@file model.py
+# 假的模型：前两次不理人，第三次才回答
+count = 0
+
+def ask(prompt):
+    global count
+    count = count + 1
+    if count <= 2:
+        raise TimeoutError("等太久了")
+    return "在的，请说。"
+@hints
+循环里面放 `try`：先 `reply = ask("在吗")`，再显示，再 `break`。
+`except TimeoutError:` 里面显示第几次没回应。
+最后的 `else:` 和 `for` 对齐。
+@solution
+from model import ask
+
+for i in range(3):
+    try:
+        reply = ask("在吗")
+        print(reply)
+        break
+    except TimeoutError:
+        print(f"第{i + 1}次没回应")
+else:
+    print("先放着，晚点再试")
+@tests
+{"name":"第三次才回答","out":"第1次没回应\n第2次没回应\n在的，请说。"}
+{"name":"第一次就回答","files":{"model.py":"def ask(prompt):\n    return \"我在。\"\n"},"out":"我在。"}
+{"name":"一直不回答","files":{"model.py":"def ask(prompt):\n    raise TimeoutError(\"等太久了\")\n"},"out":"第1次没回应\n第2次没回应\n第3次没回应\n先放着，晚点再试"}
+=== 060 | 八、和模型说话 | 小结：模型到底准不准
+@lesson
+模型好不好，不能凭感觉。准备一批**已经知道答案**的例子，让它做一遍，数对了几个。这件事叫**评测**（英文 evals）。
+
+改了提示词或者换了模型，再跑一遍同一批，就知道是变好还是变差。
+
+没有新语法，把前面学的合起来。
+@task
+`cases.csv` 里每行是一封邮件和正确类别。把每封的 `mail` 交给 `ask`，它会直接回类别的名字。
+答错的显示一行：`错：请点链接（应该是钓鱼，模型说其他）`。
+最后显示 `对了3/4，准确率75%`。准确率用 `round(对的 / 总数 * 100)` 取整数。
+@starter
+import csv
+from model import ask
+
+right = 0
+total = 0
+@file cases.csv
+mail,kind
+服务器被攻击,攻击
+请点链接,钓鱼
+广告轰炸,垃圾邮件
+有人在攻击我们,攻击
+@file model.py
+# 假的模型：认得攻击和广告，不认得钓鱼
+def ask(prompt):
+    if "攻击" in prompt:
+        return "攻击"
+    if "广告" in prompt:
+        return "垃圾邮件"
+    return "其他"
+@hints
+每行：`total` 加 1；`got = ask(row["mail"])`；和 `row["kind"]` 一样就 `right` 加 1，不一样就显示那一行。
+括号用中文的，写在引号里面就没问题。
+@solution
+import csv
+from model import ask
+
+right = 0
+total = 0
+with open("cases.csv", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        total = total + 1
+        got = ask(row["mail"])
+        if got == row["kind"]:
+            right = right + 1
+        else:
+            print(f"错：{row['mail']}（应该是{row['kind']}，模型说{got}）")
+print(f"对了{right}/{total}，准确率{round(right / total * 100)}%")
+@tests
+{"name":"四个例子","out":"错：请点链接（应该是钓鱼，模型说其他）\n对了3/4，准确率75%"}
+{"name":"换一批例子","files":{"cases.csv":"mail,kind\n攻击来了,攻击\n广告,垃圾邮件\n你好,其他\n","model.py":"def ask(prompt):\n    if \"攻击\" in prompt:\n        return \"攻击\"\n    return \"其他\"\n"},"out":"错：广告（应该是垃圾邮件，模型说其他）\n对了2/3，准确率67%"}
