@@ -119,7 +119,7 @@ export function RoadmapStages() {
 
   // ⚠️ 草稿只取一次初值 ⇒ 必须等读完再渲染，否则她已写的记录会被空草稿顶掉（三餐那个坑）
   if (marks === null) {
-    return <p className="py-4 text-sm text-muted-foreground">读取冲刺路线…</p>;
+    return <p className="py-4 text-sm text-muted-foreground">加载中…</p>;
   }
 
   const doneCount = ROADMAP_STAGES.filter((s) => marks[s.id]?.status === "done").length;
@@ -127,18 +127,17 @@ export function RoadmapStages() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-xl font-semibold">冲刺 AI PM · 阶段路线</h2>
+        <h2 className="text-xl font-semibold">2027 路线</h2>
         <span className="text-sm text-muted-foreground">
-          目标 2027 年 3–4 月面试 · {doneCount}/{ROADMAP_STAGES.length} 阶段完成
+          留在公司把 AI 计划落地，同时学会自己写代码 · 完成 {doneCount}/{ROADMAP_STAGES.length}
         </span>
         <span className="ml-auto text-xs text-muted-foreground">
-          时间范围是指引不是死线——按进度走，做完一个阶段再进下一个
+          时间只是大概，做完一步再进下一步
         </span>
       </div>
       {/* 贯穿主线：不属于某个阶段、每个阶段都在做的三件事（见 roadmap.ts ROADMAP_THREADS 的由来） */}
       <section className={cn(CARD, "border-blue-200 bg-blue-50/40")}>
-        <h3 className="text-sm font-semibold text-foreground/80">贯穿全程的三条主线</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">不分阶段——每个阶段都要一直做的事</p>
+        <h3 className="text-sm font-semibold text-foreground/80">一整年都在做的三件事</h3>
         <ul className="mt-2 space-y-2">
           {ROADMAP_THREADS.map((t, i) => (
             <li key={t.title} className="text-sm">

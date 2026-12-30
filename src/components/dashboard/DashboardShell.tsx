@@ -16,7 +16,8 @@ import {
 import { LINE_TARGETS } from "@/modules/study-plan/seed";
 import {
   buildPlanLines,
-  buildPmLine,
+  buildCodeLine,
+  buildProjectLine,
   buildWeightLine,
   daysToAcceptance,
   type DaySnapshot,
@@ -27,6 +28,8 @@ import { dayCalories, getCalTarget, getMeals, getWeightLog, setWeightEntry, type
 import { getCheckins, habitOnDay, listHabits } from "@/modules/habit-checkin/data";
 import { listAllEntries } from "@/modules/study-log/data";
 import { entryDone } from "@/modules/study-log";
+import { CORE_BOARDS, getActiveBoards, inUse } from "@/modules/study-log/boards";
+import { listExercises, nextExercise, passedOn } from "@/modules/study-log/code/exercise";
 import { buildComeback, isAway, lastActiveBefore, tableTouches, type ComebackRow, type Touch } from "./comeback";
 import { DORMANT_DAYS, DORMANT_LABEL, dormantKeys, type DormantKey } from "./dormant";
 import {
@@ -281,7 +284,12 @@ export function DashboardShell({ onOpenModule }: Props) {
       const todayHabits = habits.filter((h) => habitOnDay(h, tNum));
       const habitDone = todayHabits.filter((h) => checkins.get(h.id)?.has(today)).length;
 
-      const todayEntries = entries.filter((e) => e.entry_date === today && e.kind !== "note");
+      // 收起来的板块不催（boards.ts）。代码题不挂日期：过了的那天才有 entry_date，
+      // 所以工作日还没写的时候，分母要替「今天这一道」补 1
+      const active = await getActiveBoards().catch(() => new Set(CORE_BOARDS));
+      const todayEntries = inUse(entries, active).filter((e) => e.entry_date === today && e.kind !== "note");
+      const exs = listExercises(entries);
+      const codeOwed = tNum <= 5 && passedOn(exs, today) === 0 && nextExercise(exs) ? 1 : 0;
       const learnDone = todayEntries.filter(entryDone).length;
 
       const weekMon = mondayOf(today);
@@ -325,7 +333,7 @@ export function DashboardShell({ onOpenModule }: Props) {
       let comeback: ComebackRow[] | null = null;
       try {
         const last = lastActiveBefore(today, entries, todos, touches);
-        if (isAway(last, today)) comeback = buildComeback(entries, todos, today, entryDone);
+        if (isAway(last, today)) comeback = buildComeback(entries, todos, today, entryDone, active);
       } catch {
         comeback = null;
       }
@@ -343,14 +351,15 @@ export function DashboardShell({ onOpenModule }: Props) {
         todo: { done: todoDone, total: todayTodos.length, all: todoAll },
         cal: { eaten, target: calTarget, dinner: calTarget - (eaten - dn) },
         habit: { done: habitDone, total: todayHabits.length },
-        learn: { done: learnDone, total: todayEntries.length },
+        learn: { done: learnDone, total: todayEntries.length + codeOwed },
         bars,
-        // 顺序＝英语 → AI PM → AI → 体重（体重在渲染时另算）。PM 线的数据源是日日学
-        // 的 pm 板块（entries 这里本来就取了），不是时间轴——见 buildPmLine 注释。
-        planLines: (() => {
-          const [en, ai] = buildPlanLines(items, week, latestDone, latestNote, today);
-          return [en, buildPmLine(entries, week, today), ai];
-        })(),
+        // 顺序＝代码 → 项目 → 英语 → 体重（体重在渲染时另算）。前两条的数据源是日日学的
+        // code 板块和项目台账（entries 这里本来就取了），不是时间轴。
+        planLines: [
+          buildCodeLine(entries, today),
+          buildProjectLine(entries, today),
+          ...buildPlanLines(items, week, latestDone, latestNote, today),
+        ],
       });
     })().catch(() => {});
   }, []);
@@ -708,7 +717,7 @@ export function DashboardShell({ onOpenModule }: Props) {
               </button>
             ))}
           <span className="ml-auto text-xs text-muted-foreground">
-            第二行是自动算的；第一行是你自己写的进度笔记，原样显示
+            点一格进去看
           </span>
         </div>
         {editingGoal && goals && <GoalEditor goals={goals} today={today} onSave={(n) => void saveGoal(n)} onCancel={() => setEditingGoal(false)} />}

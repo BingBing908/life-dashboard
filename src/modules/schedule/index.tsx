@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/Collapse";
 import { cn } from "@/lib/utils";
 import { PAGE } from "@/lib/ui";
 import { useSubPath } from "@/lib/hashRoute";
@@ -152,7 +153,7 @@ function Page() {
         <h1 className="text-2xl font-semibold">日程</h1>
         <span className="hidden text-sm text-muted-foreground sm:inline">
           {tab === "roadmap"
-            ? "冲刺 AI PM 的阶段路线（从时间轴搬来）"
+            ? "2027 年分几步走"
             : "一周全览"}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -186,9 +187,9 @@ function Page() {
         <div className="space-y-4">
           {/* 阶段目标 + 她自己写「实际做了什么」；形态刻意不是预排周计划，理由在 roadmap.ts 顶部 */}
           <RoadmapStages />
-          <div className="rounded-lg border-l-4 border-primary bg-accent p-4 text-sm leading-relaxed text-accent-foreground">
-            {SEMESTER_TARGET}
-          </div>
+          <Collapse title="2026 下半年的目标（存档）">
+            <p className="text-sm leading-relaxed text-muted-foreground">{SEMESTER_TARGET}</p>
+          </Collapse>
         </div>
       ) : loaded ? (
         <>

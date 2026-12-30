@@ -1,6 +1,8 @@
 import { getDb } from "@/lib/db";
 import { addDays, daysBetween, toDateStr } from "@/lib/dates";
-import type { Entry } from "@/modules/study-log/data";
+import type { Board, Entry } from "@/modules/study-log/data";
+import { inUse } from "@/modules/study-log/boards";
+import { listExercises, nextExercise } from "@/modules/study-log/code/exercise";
 import { reviewQueue } from "@/modules/study-log/review";
 import { QUADRANTS, STALE_TODO_DAYS, isStaleTodo, type Todo } from "@/modules/todo/data";
 
@@ -11,7 +13,7 @@ import { QUADRANTS, STALE_TODO_DAYS, isStaleTodo, type Todo } from "@/modules/to
  * 但 11 月一停，再打开就是五个 0、38 条复习每条挂着「晚了 47 天」、十几条未读——
  * 回来比不回来贵，于是就不回来了。缺的不是功能，是**停了之后怎么回来**。
  *
- * **做法**：隔了一阵没用再打开，总览只给三件事（一条日日学 / 今天这批复习 / 一件待办），
+ * **做法**：隔了一阵没用再打开，总览只给三件事（一道代码题 / 今天这批复习 / 一件待办），
  * 别的全部收到「看完整总览」后面。做完这三件就算回来了。
  * 配套的另一半在 `study-log/review.ts` 的 `reviewQueue`：复习每天封顶、其余顺延——
  * 那一半**不随回来模式开关**（债要好几天才还得完，而回来模式只管第一天）。
@@ -29,8 +31,8 @@ export const COMEBACK_GAP_DAYS = 4;
  *  study_entries 也不能看 updated_at（我注入、重排日期都会动它），日日学改看 meta 里的日期。 */
 const ACTIVITY_TABLES = ["plan_checks", "plan_notes", "meal_log", "habit_checkins", "treat_log", "notes"];
 
-/** 书架那两类不算「日日学的一条」 */
-const NOT_DAILY = new Set(["book", "movie"]);
+/** 这几类不算「日日学的一条」：书架是收藏，项目台账是她自己写的，代码题另有自己的一行 */
+const NOT_DAILY = new Set(["book", "movie", "project", "code"]);
 
 function metaOf(e: Entry): Record<string, unknown> {
   try {
@@ -66,6 +68,10 @@ function studyDates(e: Entry): string[] {
       if (r && typeof r === "object" && typeof (r as { on?: unknown }).on === "string") out.push((r as { on: string }).on);
     }
   }
+  // 代码题跑过（不管过没过）、项目台账动过：都是她亲手留下的
+  const code = m.code as { at?: unknown } | undefined;
+  if (code && typeof code.at === "string") out.push(code.at);
+  if (typeof m.touchedOn === "string") out.push(m.touchedOn);
   return out.filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).map((d) => d.slice(0, 10));
 }
 
@@ -152,10 +158,14 @@ export function buildComeback(
   todos: Todo[],
   today: string,
   isDone: (e: Entry) => boolean,
+  active: Set<Board>,
 ): ComebackRow[] | null {
-  const daily = entries.filter((e) => e.kind !== "note" && !NOT_DAILY.has(e.board) && !!e.entry_date);
+  // 收起来的板块不出现在三件事里（见 study-log/boards.ts）
+  const used = inUse(entries, active);
+  const daily = used.filter((e) => e.kind !== "note" && !NOT_DAILY.has(e.board) && !!e.entry_date);
 
-  // ① 一条日日学：今天的优先，今天没有就给最近一条没看的。
+  // ① 2026-12-30 起第一件事是**写一道代码**（按顺序的下一道，不挂日期、永远不会逾期）。
+  //    题目全过了或还没同步下来，才退回「看一条日日学」：今天的优先，没有就给最近一条没看的。
   // ⚠️ 同一天里**要动手写的作业排最后**（meta.exercise）：回来第一件事该是读一条，
   //    不是做一套题——第一版线上实看，挑出来的正好是新概念那套练习。
   const isExercise = (e: Entry) => (metaOf(e).exercise === true ? 1 : 0);
@@ -168,15 +178,22 @@ export function buildComeback(
         isExercise(a) - isExercise(b) ||
         a.sort_order - b.sort_order,
     )[0];
+  const exs = listExercises(entries);
+  const codeToday = exs.filter((x) => x.passed && metaOf(x.entry).doneOn === today).length;
+  const nextCode = nextExercise(exs);
   const learn: ComebackRow =
-    readToday > 0
+    codeToday > 0
+      ? { key: "learn", label: "代码", state: "done", text: `今天写过了 ${codeToday} 道`, sub: "", hash: null }
+      : nextCode
+        ? { key: "learn", label: "写一道代码", state: "pending", text: nextCode.entry.title ?? "（无标题）", sub: nextCode.work ? "接着上次的写" : "十几分钟", hash: `/study-log/code/${nextCode.entry.id}` }
+        : readToday > 0
       ? { key: "learn", label: "日日学", state: "done", text: `今天看完了 ${readToday} 条`, sub: "", hash: null }
       : next
         ? { key: "learn", label: "看一条日日学", state: "pending", text: next.title ?? "（无标题）", sub: next.kind ?? "", hash: `/study-log/${next.board}` }
         : { key: "learn", label: "日日学", state: "none", text: "没有没看的内容", sub: "", hash: null };
 
   // ② 复习：数字来自 reviewQueue（封顶之后的），别在这儿另数一遍到期条数
-  const q = reviewQueue(entries, today);
+  const q = reviewQueue(used, today);
   const later = q.deferred > 0 ? `攒下的另外 ${q.deferred} 条已经排到后面，今天不用管` : "";
   const review: ComebackRow =
     q.shown.length > 0

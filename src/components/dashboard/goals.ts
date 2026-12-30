@@ -8,7 +8,7 @@
  * 存在 `app_settings`（零改库、跨设备同步，跟体重/卡路里目标同一套）：
  *   goal:date            下一个验收日（YYYY-MM-DD）
  *   goal:weight          体重目标（kg）
- *   goal:target:<线>     英语 / AI PM / AI 那一格第三行的目标标签
+ *   goal:target:<线>     英语 / 代码 / 项目 那一格第三行的目标标签
  *   goal:folded          她在到期后点了「先收起来」——值是**当时的验收日**，所以定了新日期自动失效
  *
  * ⚠️ 没存过的一律落回 `seed.ts` 的默认值（`ACCEPTANCE_DATE` / `LINE_TARGETS`）——
@@ -19,8 +19,8 @@
 import { getDb, nowIso } from "@/lib/db";
 import { ACCEPTANCE_DATE, LINE_TARGETS } from "@/modules/study-plan/seed";
 
-export type GoalLine = "english" | "pm" | "ai";
-export const GOAL_LINES: GoalLine[] = ["english", "pm", "ai"];
+export type GoalLine = "english" | "code" | "project";
+export const GOAL_LINES: GoalLine[] = ["english", "code", "project"];
 export const DEFAULT_WEIGHT_GOAL = 58;
 
 export interface Goals {
@@ -37,7 +37,7 @@ export function defaultGoals(): Goals {
   return {
     date: ACCEPTANCE_DATE,
     weight: DEFAULT_WEIGHT_GOAL,
-    targets: { english: seedTarget("english"), pm: seedTarget("pm"), ai: seedTarget("ai") },
+    targets: { english: seedTarget("english"), code: seedTarget("code"), project: seedTarget("project") },
     folded: false,
   };
 }
