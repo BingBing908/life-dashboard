@@ -54,12 +54,21 @@ function store(req, res) {
 
 const cached = (key) => caches.match(key, { ignoreVary: true });
 
+/** 让 SW 活到 p 结束。事件已经收尾时 waitUntil 会抛错——存不存得上是次要的，不能因此把请求弄失败 */
+function keep(e, p) {
+  try {
+    e.waitUntil(p);
+  } catch {
+    /* 来不及就算了 */
+  }
+}
+
 function networkFirst(e, req) {
   const nav = req.mode === "navigate";
   // 打开页面时，找不到这个确切地址就退到站点根（带了查询串、或写了 index.html 的情况）
   const fromCache = () => cached(req).then((hit) => hit ?? (nav ? cached(self.registration.scope) : undefined));
   const net = fetch(req).then((res) => {
-    e.waitUntil(store(req, res));
+    keep(e, store(req, res));
     return res;
   });
   if (!nav) return net.catch(() => fromCache().then((hit) => hit ?? Response.error()));
@@ -85,7 +94,7 @@ function networkFirst(e, req) {
       },
     );
     // 超时先回了缓存之后，网络那边继续跑完、把新的存下来
-    e.waitUntil(net.catch(() => {}));
+    keep(e, net.catch(() => {}));
   });
 }
 
@@ -103,7 +112,7 @@ self.addEventListener("fetch", (e) => {
         (hit) =>
           hit ??
           fetch(req).then((res) => {
-            e.waitUntil(store(req, res));
+            keep(e, store(req, res));
             return res;
           }),
       ),
