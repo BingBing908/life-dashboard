@@ -146,7 +146,7 @@ function Runner({
           <Play className="size-4" /> {busy ? (py === "loading" ? "正在准备 Python…" : "运行中…") : "运行"}
         </Button>
         <span className="text-xs text-muted-foreground">
-          {py === "loading" ? "正在加载 Python，第一次大约 13 MB，之后就快了" : py === "off" ? "Python 没加载起来，检查网络后再点一次运行" : "Ctrl + Enter 也能运行"}
+          {py === "loading" ? "正在加载 Python，第一次大约 6 MB，之后就快了" : py === "off" ? "Python 没加载起来，检查网络后再点一次运行" : "Ctrl + Enter 也能运行"}
         </span>
       </div>
       {fail && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">{fail}</p>}

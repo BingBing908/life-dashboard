@@ -11,7 +11,7 @@ import sys, io, os, json, ast, math, builtins, shutil
 
 FN = "你的代码"
 WORK = "/home/pyodide/lab"
-MAX_OUT = 20000
+MAX_OUT = 4000
 MAX_STEPS = 1000000
 
 
