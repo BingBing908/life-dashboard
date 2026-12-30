@@ -3,7 +3,7 @@ import { dayCalories, getMeals, getWeightLog, listDrinks, listSnacks } from "../
 import { CLASS_SPORT_SPLIT, listCheckStatus, listDeletedItems, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
 import { listTodos, type Todo } from "../todo/data";
 import { listAllEntries, type Entry } from "../study-log/data";
-import { entryDone } from "../study-log";
+import { entryDone } from "../study-log/entryState";
 import { isGraduated, isReviewable, reviewStage } from "../study-log/review";
 
 /** 日日学里按天统计的学习板块（书籍/电影不是每日内容，不计） */

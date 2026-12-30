@@ -27,7 +27,7 @@ import { isStaleStudyTodo, isStaleTodo, listTodos } from "@/modules/todo/data";
 import { dayCalories, getCalTarget, getMeals, getWeightLog, setWeightEntry, type DayWeight } from "@/modules/supplement/data";
 import { getCheckins, habitOnDay, listHabits } from "@/modules/habit-checkin/data";
 import { listAllEntries } from "@/modules/study-log/data";
-import { entryDone } from "@/modules/study-log";
+import { entryDone } from "@/modules/study-log/entryState";
 import { CORE_BOARDS, getActiveBoards, inUse } from "@/modules/study-log/boards";
 import { listExercises, nextExercise, passedOn } from "@/modules/study-log/code/exercise";
 import { buildComeback, isAway, lastActiveBefore, tableTouches, type ComebackRow, type Touch } from "./comeback";
