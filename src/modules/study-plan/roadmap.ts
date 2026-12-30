@@ -26,7 +26,7 @@ export interface RoadmapStage {
 export const ROADMAP_THREADS: { title: string; body: string }[] = [
   {
     title: "代码自己敲",
-    body: "AI 只用来解释报错和概念，不替你写。练习题在日日学的「代码」里，工作日一天一道，十几分钟。",
+    body: "AI 只用来解释报错和概念，不替你写。练习题在日日学的「代码」里：工作日午休一天一道，周一、周三晚上和周日上午写完整的小程序。",
   },
   {
     title: "每落地一块，记进项目台账",
@@ -34,7 +34,7 @@ export const ROADMAP_THREADS: { title: string; body: string }[] = [
   },
   {
     title: "英语跟着新概念往前走",
-    body: "工作日一组（两课），生词跟着课背。这一年的目标是读得懂英文技术文档，不是用英语面试。",
+    body: "两天一组（两课）：早上看网课加跟读，午休做练习，睡前复习，生词跟着课背。这一年的目标是读得懂英文技术文档，不是用英语面试。",
   },
 ];
 

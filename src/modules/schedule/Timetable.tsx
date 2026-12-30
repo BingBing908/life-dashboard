@@ -27,7 +27,7 @@ const PLACEHOLDER_TITLES = new Set(["学习", "英语", "日日学"]);
 
 const DAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const AXIS_START = 360; // 06:00
-const AXIS_END = 1350; // 22:30
+const AXIS_END = 1350; // 22:30（平时画到这里；这一周有更晚的块就跟着拉长，见 axisEnd）
 const PX_PER_MIN = 1.15; // 一分钟几像素：1.15 ⇒ 全天约 1139px。09-19 Rosie 要求整体文字放大，
 // 字大了行就高（15px × 1.3 ≈ 20px/行），晨间合并块 4 行要 ~80px（75min），比例跟着提
 
@@ -40,7 +40,6 @@ function fmt(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
 const y = (min: number) => (min - AXIS_START) * PX_PER_MIN;
-const AXIS_H = y(AXIS_END);
 
 interface Part {
   label: string;
@@ -187,7 +186,7 @@ export function Timetable({
   const mon = weekStart;
   // 只用来给窄屏的「一次看一天」选个默认的周几；高亮今天看日期，不看它
   const todayNum = dayNumOf(today);
-  const hourMarks = [420, 540, 660, 780, 900, 1020, 1140, 1260]; // 07:00–21:00 每两小时
+
 
   /**
    * 窄屏（手机）＝**一次只看一天**，上面给一条星期选择条。
@@ -218,6 +217,17 @@ export function Timetable({
     };
   });
   const shown = narrow ? days.filter((d) => d.dayNum === pickDay) : days;
+
+  /**
+   * 轴画到几点。平时 22:30；这一周里有更晚的块（2027-01 调作息的过渡期，睡前那几项排到 23:50）
+   * 就跟着拉长，取整到半小时。⚠️ 按整周算而不是按 `shown`：窄屏一次只看一天，
+   * 切换星期时整块高度不该跟着跳。
+   */
+  const axisEnd = Math.min(
+    1440,
+    Math.max(AXIS_END, ...days.flatMap((d) => d.blocks.map((b) => Math.ceil(b.to / 30) * 30))),
+  );
+  const hourMarks = [420, 540, 660, 780, 900, 1020, 1140, 1260, 1380].filter((h) => h < axisEnd); // 每两小时
 
   /**
    * 左侧时间列上要标哪些刻度。
@@ -281,7 +291,7 @@ export function Timetable({
       </div>
 
       {/* 周历主体：左时间轴 + 七列 */}
-      <div className="relative flex" style={{ height: AXIS_H }}>
+      <div className="relative flex" style={{ height: y(axisEnd) }}>
         {hourMarks.map((h) => (
           <div
             key={h}
@@ -312,7 +322,7 @@ export function Timetable({
               // 只处理列空白：块自己的双击已 stopPropagation。按点击高度换算成 15 分钟整刻，默认给 1 小时
               const rect = e.currentTarget.getBoundingClientRect();
               const min = AXIS_START + Math.round((e.clientY - rect.top) / PX_PER_MIN / 15) * 15;
-              onAddAt(d.dayNum, `${fmt(Math.max(AXIS_START, min))}–${fmt(Math.min(min + 60, AXIS_END))}`);
+              onAddAt(d.dayNum, `${fmt(Math.max(AXIS_START, min))}–${fmt(Math.min(min + 60, axisEnd))}`);
             }}
             className={cn(
               "relative min-w-0 flex-1 touch-manipulation border-l border-border/60",

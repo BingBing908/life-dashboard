@@ -1,6 +1,6 @@
 import { addDays, mondayOf, todayStr } from "@/lib/dates";
 import { dayCalories, getMeals, getWeightLog, listDrinks, listSnacks } from "../supplement/data";
-import { CLASS_SPORT_SPLIT, listCheckStatus, listDeletedItems, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
+import { isClassStart, listCheckStatus, listDeletedItems, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
 import { listTodos, type Todo } from "../todo/data";
 import { listAllEntries, type Entry } from "../study-log/data";
 import { entryDone } from "../study-log/entryState";
@@ -109,22 +109,23 @@ async function planDayTitles(ctx: PlanCtx, date: string): Promise<Record<string,
   const done = (...tracks: string[]) => pick((it) => tracks.includes(it.track));
   /**
    * 课程 / 运动都是 `track='sport'`，靠**开始时间**分开（2026-10-19 她点名拆的，
-   * 跟时间轴的 class / sport 两个域同一条界线）：早于 19:50 的是课程（周一声乐、周三太极），
-   * 不早于的是运动（训练热身+瑜伽）。⚠️ 分界点用共用常量 `CLASS_SPORT_SPLIT`，
-   * **别在这里写死 1190**——时间轴那边改了这边没跟就会出现「周表说上了课、时间轴说做了运动」。
+   * 跟时间轴的 class / sport 两个域同一条界线）：18:30 开始的是课程（周一声乐、周三太极），
+   * 其余带时间的都是运动。⚠️ 判据用共用的 `isClassStart`，**别在这里另写数字**——
+   * 时间轴那边改了这边没跟就会出现「周表说上了课、时间轴说做了运动」。
+   * 没有时间的 sport 条目（原来的「出门散步」）两行都不算，和 2027-01 之前一样。
    */
-  const doneSport = (from: number, to: number) =>
+  const doneSport = (wantClass: boolean) =>
     pick((it) => {
       if (it.track !== "sport") return false;
       const s = slotStartOf(it.time_slot);
-      return s >= from && s < to;
+      return s >= 0 && isClassStart(s) === wantClass;
     });
   return {
     养生: done("wellness"),
     英语: done("english"),
     学习: done("cert", "ai"),
-    课程: doneSport(0, CLASS_SPORT_SPLIT),
-    运动: doneSport(CLASS_SPORT_SPLIT, 24 * 60),
+    课程: doneSport(true),
+    运动: doneSport(false),
     阅读: done("reading"),
     工作: ctx.todos.filter((t) => t.done && (t.done_at ?? "").slice(0, 10) === date).map((t) => t.title),
   };

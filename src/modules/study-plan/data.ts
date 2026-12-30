@@ -39,14 +39,23 @@ export interface PlanItem {
 }
 
 /**
- * 「课程」和「运动」的分界时刻（当天分钟数，19:50）——同属 `track='sport'`，靠开始时间分开：
- * 早于它的是课程（周一声乐、周三太极，18:30 起），不早于它的是运动（训练热身+瑜伽）。
+ * 「课程」的时间窗口（当天分钟数）——课程和运动同属 `track='sport'`，靠开始时间分开：
+ * **18:30 开始的是课程**（周一声乐、周三太极，2027-01 已结课），其余时间的都是运动。
  *
- * ⚠️ **两处共用这一个常量**：时间轴的 `DOMAINS`（class 的 timeMax / sport 的 timeMin）和
+ * 2027-01 之前这里是一条线 `CLASS_SPORT_SPLIT = 1190`（19:50 之前都算课程）。调作息后运动改到
+ * 19:00、周六改到下午，那条线会把它们全算成课程，所以收窄成「只认 18:30 这一个开始时间」。
+ * ⚠️ 以后要是真在 18:30 排运动，它会被算成课程——那时给课程换个判据，别挪这个窗口去迁就。
+ *
+ * ⚠️ **两处共用这一个常量**：时间轴的 `DOMAINS`（class 的窗口 / sport 的 exclude）和
  * 小表格时间轴周表的「课程」「运动」两行（`mini-table/sources.ts`）。各写一个数字迟早漂移
  * ——这个项目里「同一套判断写两遍就会走偏」已经栽过好几次（domainItems、todaysWorkTodos）。
  */
-export const CLASS_SPORT_SPLIT = 1190;
+export const CLASS_SLOT = { from: 1110, to: 1120 } as const;
+
+/** 这个开始时间（当天分钟数）算不算课程。见上面 `CLASS_SLOT` 的说明 */
+export function isClassStart(startMin: number): boolean {
+  return startMin >= CLASS_SLOT.from && startMin < CLASS_SLOT.to;
+}
 
 /** `time_slot`（"18:30–20:30"）→ 开始的当天分钟数；解析不出给 -1 */
 export function slotStartOf(timeSlot: string | null): number {

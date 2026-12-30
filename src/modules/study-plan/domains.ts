@@ -1,6 +1,6 @@
 /** 时间轴的「域」：DOMAINS 定义、条目归域、时段计算、此刻该停在哪个域。不含界面。 */
 import { todayStr } from "@/lib/dates";
-import { CLASS_SPORT_SPLIT, matchesDay, type PlanItem, type Track } from "./data";
+import { CLASS_SLOT, matchesDay, type PlanItem, type Track } from "./data";
 
 /** 今天视图（此刻时间轴）的领域：养生→英语→工作→学习→运动→阅读，按一天时间早晚排 */
 export interface Domain {
@@ -18,6 +18,8 @@ export interface Domain {
   timeMax?: number; // 只收该时间之前的条目
   weekdaysOnly?: boolean; // 只在工作日(周一~五)出现，周末隐藏（如「工作」域）
   weekendOnly?: boolean; // 只在周末出现，工作日隐藏（如周末下午的「学习」域）
+  /** 不收开始时间落在 [from, to) 里的条目——给「除了某个窗口之外都归我」的域用（运动＝sport 里除了课程的） */
+  exclude?: readonly [number, number];
   /** 轴上显示的时段文本。`source: "todo"` 的域（工作）没有 plan_items，时段只能写死 */
   timeLabel?: string;
   /** 同上：该域的结束分钟数，给红线定位算。⚠️ 和 timeLabel 是两份——一份给人看、一份给代码算，
@@ -46,16 +48,18 @@ export interface Domain {
  */
 export const DOMAINS: Domain[] = [
   // 养生只收上午的（泡脚/睡前拉伸这类晚间养生归到最后的「睡前」节点）
-  { key: "wellness", name: "养生", start: 370, time: "6:10", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMax: 720 },
+  { key: "wellness", name: "养生", start: 435, time: "7:15", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMax: 720 },
   // 2026-09-01 新作息：07:30 先吃早餐、英语 07:55 才开始（三条合并成一条整块）
-  { key: "english", name: "英语", start: 475, time: "7:55", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: true },
+  // ⚠️ 2027-01 加 timeMax：英语分成了白天（早上网课、到公司背单词）和晚上（睡前复习、周六复盘）两段，
+  //    不切开的话这个域的时段会显示成「08:15–22:20」。晚上那段在下面的 englishPM。
+  { key: "english", name: "英语", start: 495, time: "8:15", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: true, timeMax: 1080 },
   /**
    * ⚠️⚠️ **工作域的时段是写死在这里的**（`source:"todo"` 没有 plan_items 可读），
    * 所以**她在日程里改了工作块的时间，这里必须手动跟着改**，否则时间轴会画出一个
    * 跟日程对不上的工作条。2026-10-28 就是这么翻车的：她把下午工作改成 14:00–16:45、
    * 16:50 吃晚餐、17:20 继续工作，而这里还写着 14:05–17:20 ⇒ 工作条直接盖住了晚餐。
    */
-  { key: "work", name: "工作", start: 615, time: "10:15", timeLabel: "10:15–11:55", end: 715, color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "todo", noteRequired: false, weekdaysOnly: true },
+  { key: "work", name: "工作", start: 630, time: "10:30", timeLabel: "10:30–12:00", end: 720, color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "todo", noteRequired: false, weekdaysOnly: true },
   // 周末上午的学习（09:45–12:00，周六日）——工作日这一段是上班，域为空自动隐藏
   { key: "studyAM", name: "学习", start: 585, time: "9:45", color: "#2E7CD6", tint: "#E6F1FB", textc: "#042C53", source: "plan", tracks: ["cert", "ai"], noteRequired: true, timeMin: 540, timeMax: 780 },
   // 日日学 13:00–13:55（周一~周五，午休后那一小时）。
@@ -80,11 +84,17 @@ export const DOMAINS: Domain[] = [
   // ⚠️ 两边时段不重叠所以分得干净；`domainItems` 按**开始时间**归域，声乐课 18:30 不会漏进运动。
   // ⚠️ 将来若加**早于 18:30** 的 sport 条目（早操之类），它两个域都收不到 ⇒ 那时要么放宽课程域的
   // timeMin、要么再加一个上午的运动域，别直接把 sport 的 timeMin 删掉（那样课程会同时出现在两个域）。
-  { key: "class", name: "课程", start: 1110, time: "18:30", color: "#6FA7E4", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["sport"], noteRequired: false, timeMin: 1110, timeMax: CLASS_SPORT_SPLIT },
-  { key: "sport", name: "运动", start: 1190, time: "19:50", color: "#6FA7E4", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["sport"], noteRequired: false, timeMin: CLASS_SPORT_SPLIT },
+  // ⚠️⚠️ 2027-01 改（上面那几行说的「19:50 分界」已经不成立）：两门课结课了，运动改到 19:00、周六在下午。
+  //    课程域收窄成「只认 18:30 开始的」（`CLASS_SLOT`），运动域＝sport 里**除此之外**的全部（`exclude`），
+  //    不再有 timeMin——所以白天的运动也收得到，上面担心的「早于 18:30 两个域都收不到」不会发生了。
+  { key: "class", name: "课程", start: 1110, time: "18:30", color: "#6FA7E4", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["sport"], noteRequired: false, timeMin: CLASS_SLOT.from, timeMax: CLASS_SLOT.to },
+  { key: "sport", name: "运动", start: 1140, time: "19:00", color: "#6FA7E4", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["sport"], noteRequired: false, exclude: [CLASS_SLOT.from, CLASS_SLOT.to] },
+  // 晚上的英语（睡前复习、周六的本周复盘）。不要求写笔记才能打勾：睡前那段只回顾，写不出什么
+  { key: "englishPM", name: "英语", start: 1320, time: "22:00", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: false, timeMin: 1080 },
   { key: "reading", name: "阅读", start: 1260, time: "21:00", color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "plan", tracks: ["reading"], noteRequired: true },
-  // 睡前：晚间养生（泡脚 21:00、睡前拉伸 21:40），按时间收 18:00 之后的 wellness 条目
-  { key: "bedtime", name: "睡前", start: 1300, time: "21:40", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMin: 1080 },
+  // 晚间：18:00 之后的 wellness 条目（到家练声、泡脚、睡前拉伸、揉腹）。
+  // 2027-01 从「睡前」改名：练声排在 18:15，叫睡前不合适。key 没动。
+  { key: "bedtime", name: "晚间", start: 1095, time: "18:15", color: "#A6CBF1", tint: "#F3F8FE", textc: "#185FA5", source: "plan", tracks: ["wellness"], noteRequired: false, timeMin: 1080 },
 ];
 
 export function nowMinutes(): number {
@@ -108,6 +118,7 @@ export function domainItems(d: Domain, list: PlanItem[]): PlanItem[] {
     const s = slotStartMin(i);
     if (d.timeMax !== undefined && s >= d.timeMax) return false;
     if (d.timeMin !== undefined && s < d.timeMin) return false;
+    if (d.exclude && s >= d.exclude[0] && s < d.exclude[1]) return false;
     return true;
   });
 }
