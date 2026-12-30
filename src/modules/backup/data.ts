@@ -168,14 +168,22 @@ const COL_NAME: Record<string, string> = {
   valid_from: "开始日", valid_to: "结束日", value: "值", quadrant: "象限", sugar: "糖度", brand: "牌子",
 };
 
+/** 库里存的是代号，给她看的要是人话 */
+function show(col: string, v: unknown): string {
+  const t = s(v);
+  if (col === "status") return ({ done: "做完了", skip: "今天做不了" } as Record<string, string>)[t] ?? t;
+  if (col === "done") return t === "1" ? "做完了" : "没做完";
+  return t;
+}
+
 function changedText(cur: Row, old: Row, cols: string[]): string {
   const named = cols.filter((c) => COL_NAME[c]);
   if (named.length === 0) return "里面的记录不一样";
   const c = named[0];
   const more = cols.length > 1 ? `，另有 ${cols.length - 1} 处不同` : "";
   // 长文章只差中间几个字时，两边开头一样，列出来等于没说
-  const a = clip(s(cur[c]), 24) || "空";
-  const b = clip(s(old[c]), 24) || "空";
+  const a = clip(show(c, cur[c]), 24) || "空";
+  const b = clip(show(c, old[c]), 24) || "空";
   return a === b ? `${COL_NAME[c]}有改动${more}` : `${COL_NAME[c]}：现在「${a}」，备份里「${b}」${more}`;
 }
 
