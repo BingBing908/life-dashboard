@@ -79,7 +79,7 @@ export function loadPython(): Promise<void> {
       else cb.no(new Error(m.message));
     };
   });
-  w.postMessage({ type: "init", base: new URL(`${import.meta.env.BASE_URL}pyodide/`, window.location.href).href });
+  w.postMessage({ type: "init", base: new URL(`${import.meta.env.BASE_URL}pyodide/`, document.baseURI).href });
   return ready;
 }
 
