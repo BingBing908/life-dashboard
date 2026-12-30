@@ -237,7 +237,29 @@ function Page() {
   // 今天视图：按当前时间自动定位的领域（可手动切换查看）
   // 周末（周六/日）不上班，隐藏「工作」域，时间轴只走周末该有的
   const isWeekend = todayNum === 6 || todayNum === 7;
-  const dayDomains = DOMAINS.filter((d) => !(d.weekdaysOnly && isWeekend) && !(d.weekendOnly && !isWeekend));
+  /** 标题跟任一学习计划条目同名的待办不算工作（来历见下面 `workTodos` 上方那段注释）。域列表要先用，所以定义在这里 */
+  const studyTitles = new Set(
+    items.filter((i) => i.track === "english" || i.track === "ai" || i.track === "cert").map((i) => i.title),
+  );
+  /** 今天的日程里有没有「工作」块（工作日都有；周末只有她自己在日程页给这一天加了才有） */
+  const hasWorkBlock = frames.some((f) => f.title === "工作" && matchesDay(f, todayNum, today));
+  /**
+   * 周末加班（2026-12-31 她：「周末确实不应该有工作区，但不能不兼容工作，因为我周末有可能会加班」）。
+   * 周末平时不出工作域；这两种情况才出：
+   *  ① 日程里这一天排了「工作」块 ⇒ 排了的那半天照常出，时段读那个块，和工作日完全一样；
+   *  ② 没排块，但有明确排在今天、或今天做完的待办 ⇒ 只出一个工作域，**不带钟点**、排在轴的最上面、
+   *     不参与「自动跟随」（没有时段可判，硬给一个会在备餐时把她拽到工作上）。
+   * 口径和日程周视图的 `looseTodos` 一致：没有工作块的日子，周五没做完顺延过来的不算加班。
+   */
+  const overtimeNoBlock = isWeekend && !hasWorkBlock && todaysWorkTodos().length > 0;
+  const dayDomains = DOMAINS.filter((d) => {
+    if (d.weekendOnly && !isWeekend) return false;
+    if (!(d.weekdaysOnly && isWeekend)) return true;
+    if (d.source !== "todo") return false; // 日日学等：周末照旧不出
+    return hasWorkBlock ? workWindowFromSchedule(d, frames, todayNum, today) !== null : overtimeNoBlock && d.key === "work";
+  }).map((d) =>
+    overtimeNoBlock && d.source === "todo" ? { ...d, start: 0, end: undefined, time: "加班", timeLabel: "今天有待办" } : d,
+  );
   // ⚠️ 今天一条都没有的 plan 域不上轴（否则工作日会冒出两个空「学习」跟上午的工作撞一起）
   const liveDomains = dayDomains.filter((d) => d.source !== "plan" || domainItems(d, todays).length > 0);
   /**
@@ -315,11 +337,8 @@ function Page() {
    *  ② 本该被 `t.source === "study"` 挡住，但**云端 todos 表还没加 source 列**（她那句 ALTER 还没跑），
    *     同步下来 source 恒为空 ⇒ 过滤形同不存在。
    * 所以这里再加一道**按标题**的兜底：标题跟任一学习计划条目同名的待办，不进工作域。
-   * 待办页 `isStudyShadow` 用的是同一个思路，别只改一处。
+   * 待办页 `isStudyShadow` 用的是同一个思路，别只改一处。（`studyTitles` 的定义在上面域列表之前。）
    */
-  const studyTitles = new Set(
-    items.filter((i) => i.track === "english" || i.track === "ai" || i.track === "cert").map((i) => i.title),
-  );
   /** 工作待办（滤掉学习类）全集——「本周」视图按天分配时用，口径同日程周视图 */
   const workTodos = todos.filter(
     (t) => !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
@@ -336,7 +355,9 @@ function Page() {
   function todaysWorkTodos(): Todo[] {
     return todos
       .filter(
-        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
+        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title)
+          // 今天没有工作块（周末没排加班）⇒ 只认明确排在今天的、或今天做完的；逾期顺延过来的不算（见上面「周末加班」）
+          && (hasWorkBlock || !!t.done || t.due_date === today),
       )
       .sort((a, b) => Number(!!a.done) - Number(!!b.done)); // 今天完成的沉到最下，不消失
   }
