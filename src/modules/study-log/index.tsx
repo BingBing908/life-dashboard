@@ -16,10 +16,12 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  SquareTerminal,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Collapse } from "@/components/Collapse";
 import { cn } from "@/lib/utils";
 import { CARD, PAGE, READ_BODY, READ_TITLE, SUBCARD, TWO_COL } from "@/lib/ui";
 import { addDays, formatDateCn, todayStr } from "@/lib/dates";
@@ -37,6 +39,8 @@ import { WordReview } from "./WordReview";
 import { ReviewTrack } from "./ReviewTrack";
 import { listAnswers, plainMaxim, redoPatch, type Answer } from "./answers";
 import { dueWords, wordPassPatch, type WordCard } from "./wordReview";
+import { CORE_BOARDS, getActiveBoards, inUse, setBoardActive } from "./boards";
+import { CodeBoard } from "./code/CodeBoard";
 import {
   REVIEW_DAILY_CAP,
   REVIEW_GAPS,
@@ -82,6 +86,7 @@ const BLUE_SOFT = { bg: "#F0F6FD", text: "#0C447C", sub: "#4A80B0", accent: "#85
  *  PM＝概念+产品拆解+PRD练习+面试题；**新增 FDE**＝技术知识点+架构图+实战案例+面试题
  *  （最好与当天 PM 拆同一产品，对照双方视角）。kinds 只喂「加一条」下拉框，渲染不看它。 */
 const BOARDS: BoardCfg[] = [
+  { key: "code", name: "代码", icon: SquareTerminal, hint: "每天自己写一小段 Python", c: { ...BLUE_MAIN } },
   { key: "english", name: "英语", icon: BookOpen, kinds: ["AI词汇", "精读文章", "地道表达", "背诵", "谚语", "新概念练习"], hint: "AI词汇 + 短文 + 表达", c: { ...BLUE_SOFT } },
   { key: "chinese", name: "语文", icon: PenLine, kinds: ["成语", "谚语", "古诗", "练笔", "名句赏析", "认字测试"], hint: "成语谚语诗 · 练笔 · 名句", c: { ...BLUE_SOFT } },
   { key: "ai", name: "AI", icon: Sparkles, kinds: ["新闻", "速览", "术语卡", "趋势汇总"], hint: "术语×2 + 新闻×5（PM/FDE 视角）+ 趋势", c: { ...BLUE_MAIN } },
@@ -111,7 +116,9 @@ const BOARDS: BoardCfg[] = [
  *  第一排＝职业能力：英语 / AI / AI PM / AI FDE / 商业金融（解决饭碗）；
  *  第二排＝综合素养：语文 / 历史 / 心理学 / 哲学逻辑 / 通识认知（解决成长上限）。
  *  首页顺序＝这个数组的顺序，别再拆 MAIN/SUB。 */
-const HOME_ORDER: Board[] = ["english", "ai", "pm", "fde", "finance", "chinese", "history", "psych", "philo", "misc"];
+/** 2026-12-30：主板块收成 代码／英语／AI 三个（`CORE_BOARDS`），其余的折叠在「先收起来的板块」里，
+ *  她点「恢复」就回到首页（见 boards.ts）。这个数组仍是全部板块的先后顺序。 */
+const HOME_ORDER: Board[] = ["code", "english", "ai", "pm", "fde", "finance", "chinese", "history", "psych", "philo", "misc"];
 const HOME_BOARDS = HOME_ORDER.map((k) => BOARDS.find((b) => b.key === k)!).filter(Boolean);
 
 function withMeta(e: Entry, patch: Record<string, unknown>): string {
@@ -344,7 +351,7 @@ function BoardTile({
         {paused && <span className="ml-1 text-xs">⏸</span>}
       </div>
       <div className="text-xs leading-snug tabular-nums" style={{ color: paused ? "#A6A49D" : b.c.sub }}>
-        {paused ? "暂停中 · " : ""}已看 {doneAll}/{real.length}
+        {paused ? "暂停中 · " : ""}{b.key === "code" ? "已过" : "已看"} {doneAll}/{real.length}
         {tp.total > 0 && ` · 今日 ${tp.done}/${tp.total}`}
         {tp.backfilled > 0 && ` · 补旧 ${tp.backfilled}`}
       </div>
@@ -359,19 +366,46 @@ function BoardTile({
  */
 function Landing({
   entries,
+  active,
   onOpen,
+  onToggle,
 }: {
   entries: Entry[];
+  active: Set<Board>;
   onOpen: (b: Board) => void;
+  onToggle: (b: Board, on: boolean) => void;
 }) {
   const today = todayStr();
-  const ordered = HOME_BOARDS;
+  const on = HOME_BOARDS.filter((b) => active.has(b.key));
+  const off = HOME_BOARDS.filter((b) => !active.has(b.key));
   return (
-    // 一行 4~5 个（2026-09-20 Rosie：三个太大；后面还要加各行各业的新板块，格子小一点装得下）
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-      {ordered.map((b) => (
-        <BoardTile key={b.key} b={b} entries={entries} today={today} onOpen={onOpen} />
-      ))}
+    <div className="space-y-6">
+      {/* 一行 4~5 个（2026-09-20 Rosie：三个太大） */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {on.map((b) => (
+          <BoardTile key={b.key} b={b} entries={entries} today={today} onOpen={onOpen} />
+        ))}
+      </div>
+      <Collapse title="先收起来的板块" count={off.length} hint="内容都在，也不再排它们的复习">
+        <ul className="divide-y rounded-xl border bg-card">
+          {HOME_BOARDS.filter((b) => !CORE_BOARDS.includes(b.key)).map((b) => {
+            const isOn = active.has(b.key);
+            return (
+              <li key={b.key} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm">
+                <button onClick={() => onOpen(b.key)} className="min-w-[7rem] flex-1 text-left hover:text-primary">
+                  {b.name}
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {entries.filter((e) => e.board === b.key && e.kind !== "note").length} 条
+                  </span>
+                </button>
+                <Button size="sm" variant="outline" onClick={() => onToggle(b.key, !isOn)}>
+                  {isOn ? "收起" : "恢复到首页"}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </Collapse>
     </div>
   );
 }
@@ -1531,10 +1565,10 @@ function Card() {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
     listAllEntries()
-      .then((es) => setN(es.filter((e) => e.kind !== "note").length))
+      .then((es) => setN(es.filter((e) => e.kind !== "note" && !["book", "movie", "project"].includes(e.board)).length))
       .catch(() => setN(0));
   }, []);
-  return <p className="text-sm text-muted-foreground">{n === null ? "加载中…" : `六大板块共 ${n} 条记录`}</p>;
+  return <p className="text-sm text-muted-foreground">{n === null ? "加载中…" : `共 ${n} 条`}</p>;
 }
 
 /* 复习要默的「原文」已移到 review.ts 的 reviewTarget(e, stage)——
@@ -2312,6 +2346,8 @@ function Page() {
   const [all, setAll] = useState<Entry[]>([]);
   // 答案集是带着子路径直接进来的页：库没读完前不能把「空」当成「没有批改」渲染出去
   const [loaded, setLoaded] = useState(false);
+  // 在用的板块（其余的折叠起来，见 boards.ts）
+  const [active, setActive] = useState<Set<Board>>(() => new Set(CORE_BOARDS));
   // 位置全进 URL：#/study-log/<板块>，书籍再多一段 #/study-log/book/<书id>
   // ——板块和「翻开的那本书」刷新都不丢（她原话：老是一刷新就回外面了）
   const [sub, nav] = useSubPath("study-log");
@@ -2327,8 +2363,10 @@ function Page() {
   );
 
   const reload = useCallback(() => {
-    listAllEntries().then((a) => {
+    // 两样一起读完再渲染：先出题目后出「在用板块」会让复习条数闪一下
+    Promise.all([listAllEntries(), getActiveBoards().catch(() => new Set<Board>(CORE_BOARDS))]).then(([a, act]) => {
       setAll(a);
+      setActive(act);
       setLoaded(true);
     });
   }, []);
@@ -2339,7 +2377,9 @@ function Page() {
   const cfg = board ? (board === "review" ? REVIEW_CFG : BOARDS.find((b) => b.key === board)!) : null;
   const rvToday = todayStr();
   // 复习待办数：**今天排给她的**条数（封顶之后的，见 reviewQueue），不是全部到期数；通过一条即减一
-  const reviewCount = reviewQueue(all, rvToday).shown.length;
+  // 收起来的板块不排复习（inUse），恢复之后自动回来
+  const used = inUse(all, active);
+  const reviewCount = reviewQueue(used, rvToday).shown.length;
   // 单词是另一条队列（进度存在精读条目的 meta.wordSrs 里），按钮上分开显示
   const wordDue = dueWords(all, rvToday).length;
   // 答案集入口上的数字：被批改过的条目数（单一来源 listAnswers，别在这儿另数一遍）
@@ -2413,7 +2453,7 @@ function Page() {
         {isAnswers && <span className="hidden text-sm text-muted-foreground sm:inline">批改过的作业都在这里，面试前翻这一页</span>}
         {/* hint 是一次性的说明，手机上让位给标题和进度环 */}
         {cfg && <span className="hidden text-sm text-muted-foreground sm:inline">{cfg.hint}</span>}
-        {board && board !== "review" && cfg && (
+        {board && board !== "review" && board !== "code" && cfg && (
           <span className="ml-auto flex shrink-0 items-center gap-2">
             <ProgressRing done={boardDone} total={boardReal.length} accent={cfg.c.accent} />
             <span className="text-xs leading-snug" style={{ color: cfg.c.sub }}>
@@ -2445,7 +2485,7 @@ function Page() {
             onClick={() => setBoard("review")}
             className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
             style={{ borderColor: REVIEW_CFG.c.accent, color: REVIEW_CFG.c.text, background: REVIEW_CFG.c.bg }}
-            title="按 1/3/7/15/30 天间隔复习：古诗 / 英语精读 / 英语谚语 / 成语 / 单词"
+            title="按 1/2/4/8/15 天间隔复习在用的板块，收起来的不排"
           >
             <RotateCcw className="size-4" /> 复习
             {reviewCount > 0 || wordDue > 0
@@ -2458,7 +2498,30 @@ function Page() {
         )}
       </div>
 
-      {!board && !isAnswers && !isRedo && <Landing entries={all} onOpen={setBoard} />}
+      {!board && !isAnswers && !isRedo && (
+        <Landing
+          entries={all}
+          active={active}
+          onOpen={setBoard}
+          onToggle={(b, on) => {
+            const next = new Set(active);
+            if (on) next.add(b);
+            else next.delete(b);
+            setActive(next);
+            void setBoardActive(b, on);
+          }}
+        />
+      )}
+
+      {board === "code" && (
+        <CodeBoard
+          entries={all}
+          loaded={loaded}
+          openId={sub[1] ?? null}
+          onOpen={(id) => nav(id ? ["code", id] : ["code"])}
+          onSaved={(id, p) => setAll((a) => a.map((e) => (e.id === id ? { ...e, ...p } : e)))}
+        />
+      )}
 
       {isAnswers &&
         (loaded ? (
@@ -2493,7 +2556,7 @@ function Page() {
 
       {board === "review" && (
         <ReviewBoard
-          entries={all}
+          entries={used}
           onPass={(id, stats) => {
             const e = all.find((x) => x.id === id);
             if (e) patchEntry(id, passPatch(e, rvToday, stats));
@@ -2530,7 +2593,7 @@ const studyLogModule: AppModule = {
     id: "study-log",
     name: "日日学",
     icon: BookOpen,
-    description: "英语/语文/AI/历史/书籍/电影 六大板块",
+    description: "代码 / 英语 / AI，每天一点",
     defaultSize: { w: 1, h: 1 },
   },
   Card,
