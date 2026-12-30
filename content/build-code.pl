@@ -1,4 +1,4 @@
-#!/usr/bin/perl -Mutf8
+#!/usr/bin/perl
 # 代码题：content/code-lessons-*.txt → JSON。用法：perl content/build-code.pl > 输出.json
 # 输出是题目本身（没有时间戳）；写云端时再补 created_at/updated_at，见 docs/喂养详情.md。
 # 格式：`=== 编号 | 阶段 | 标题`，下面分节 @lesson @task @starter @stdin @hints(一行一条) @solution @tests(一行一个 JSON)。
