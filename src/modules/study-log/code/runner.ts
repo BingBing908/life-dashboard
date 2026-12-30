@@ -65,7 +65,12 @@ export function loadPython(): Promise<void> {
   const w = new Worker(new URL("./py.worker.ts", import.meta.url), { type: "module" });
   worker = w;
   ready = new Promise<void>((ok, no) => {
-    const fail = (msg: string) => {
+    const fail = (raw: string) => {
+      // 断网时加载不起来，原因基本只有一个：这台设备还没存过 Python 的文件（见 lib/offline.ts）
+      const msg =
+        navigator.onLine === false
+          ? "现在没联网，而这台设备还没存好 Python（约 12 MB）。联网打开一次这一页，它会自己存好，之后断网也能做题。"
+          : raw;
       no(new Error(msg));
       if (worker === w) reset(msg);
     };
@@ -81,7 +86,7 @@ export function loadPython(): Promise<void> {
       else cb.no(new Error(m.message));
     };
   });
-  w.postMessage({ type: "init", base: new URL(`${import.meta.env.BASE_URL}pyodide/`, document.baseURI).href });
+  w.postMessage({ type: "init", base: new URL(`${import.meta.env.BASE_URL}${__PYODIDE_DIR__}/`, document.baseURI).href });
   return ready;
 }
 

@@ -95,6 +95,16 @@ export function isConnectionLevel(fails: SyncFail[], total: number): boolean {
 
 const LOCAL_SAFE = "这期间的改动存在这台设备上，恢复后自动同步。";
 
+/** 断网：不是故障，只是告诉她现在记的东西先留在这台设备上 */
+const offlineVerdict = (raw: string): SyncVerdict => ({
+  problem: "offline",
+  level: "info",
+  title: "这台设备现在没联网",
+  action: `不用做什么，照常用。${LOCAL_SAFE}`,
+  dashboard: false,
+  raw,
+});
+
 /**
  * 出结论。`probe`：project＝项目自己的地址有没有回应，internet＝supabase.com 到不到得了
  * （null＝没探）；syncing＝这一轮同步还在跑。
@@ -104,15 +114,15 @@ export function diagnose(
   total: number,
   probe: { online: boolean; project: boolean | null; internet: boolean | null; syncing: boolean },
 ): SyncVerdict | null {
-  if (fails.length === 0) return null;
+  // 断网时同步根本不会跑（见 runSync），所以没有失败记录也要能说出「没联网」
+  if (fails.length === 0) return probe.online ? null : offlineVerdict("");
   const rawOf = (f: SyncFail) => `${f.table}: ${f.message}`.slice(0, 160);
   const soft = fails.filter(isSoft);
 
   // ① 有表没连上，而且探测说项目地址确实到不了 ⇒ 连接层，**不管已经挂了几张**
   if (soft.length > 0 && (!probe.online || probe.project === false)) {
     const raw = rawOf(soft[0]);
-    if (!probe.online)
-      return { problem: "offline", level: "info", title: "这台设备现在没联网", action: `不用做什么。${LOCAL_SAFE}`, dashboard: false, raw };
+    if (!probe.online) return offlineVerdict(raw);
     if (probe.internet === true)
       return {
         problem: "paused",
@@ -232,8 +242,8 @@ async function reachable(url: string): Promise<boolean> {
  * 全是结构性报错、或者没有失败时，零请求。
  */
 export async function assessSync(fails: SyncFail[], total: number, syncing: boolean): Promise<SyncVerdict | null> {
-  if (fails.length === 0) return null;
   const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  if (fails.length === 0 && online) return null;
   if (!online || !fails.some(isSoft)) return diagnose(fails, total, { online, project: null, internet: null, syncing });
   const [project, internet] = await Promise.all([
     reachable(`${SUPABASE_URL}/rest/v1/`),

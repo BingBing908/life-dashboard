@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { warmOffline } from "./lib/offline";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
@@ -27,5 +28,10 @@ if (
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
       .catch((e) => console.warn("[sw] 注册失败（不影响使用）：", e));
+    // 请浏览器别在空间紧张时回收这个站的数据（本地库在 localStorage，离线文件在 Cache）。给不给由浏览器定
+    void navigator.storage?.persist?.()?.catch(() => {});
+    // 离线要用的文件：等首屏和第一轮同步忙完再存；开了「省流量」的设备不主动下（备份页里可以手动存）
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    if (!saveData) window.setTimeout(() => void warmOffline().catch(() => {}), 8000);
   });
 }

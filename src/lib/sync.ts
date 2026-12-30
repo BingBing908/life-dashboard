@@ -155,6 +155,10 @@ export async function runSync(): Promise<boolean> {
   // 开发模式默认不与线上云同步（防止本地测试数据污染 Rosie 的生产库）；
   // 要在 dev 里联云，手动 localStorage.setItem('pwt-sync-on','1')。生产永远同步。
   if (!syncEnabled()) return false;
+  // 明确断网时不试（2026-12-30）：请求发不出去时 supabase-js 会退避重试，一轮要好几分钟，
+  // 这期间 `syncing` 一直占着——网回来了也排不上。断网直接返回，`online` 事件来了再跑（App.tsx）。
+  // onLine 只有 false 可信（true 不代表真能上网），所以只拿它拦这一种情况。
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   if (syncing) return false;
   syncing = true;
   try {

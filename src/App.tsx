@@ -136,13 +136,21 @@ export default function App() {
       else void runSync();
     };
 
+    // 网回来了马上同步一轮（不 bump，她可能正在打字）；网断了马上让横幅说出来
+    const onOnline = () => void tick();
+    const onOffline = () => readFails();
+
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onResume);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     const iv = setInterval(tick, 30_000);
     return () => {
       alive = false;
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onResume);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       clearInterval(iv);
     };
   }, []);
@@ -224,7 +232,7 @@ export default function App() {
         )}
         {/* 同步失败横幅：某张表推不上云时必须让她看见（见 sync.ts 的 syncFailures 注释——
             曾经云端缺列、上传每次 400，界面却一声不响，改动两天只存在本机） */}
-        {diag.some((d) => !d.syncedNow) && (
+        {diag.some((d) => !d.syncedNow) && verdict?.problem !== "offline" && (
           <details className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
             <summary className="cursor-pointer">
               同步诊断：{diag.filter((d) => !d.syncedNow).length} 张表这次没同步成功（点开看是哪些）

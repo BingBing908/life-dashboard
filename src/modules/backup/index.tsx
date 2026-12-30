@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
 import { daysBetween, formatDateCn, toDateStr, todayStr } from "@/lib/dates";
+import { offlineState, warmOffline, type OfflineState } from "@/lib/offline";
 import type { AppModule } from "../types";
 import {
   compare,
@@ -297,7 +298,64 @@ function Page() {
         <SaveCard unsynced={unsynced} />
         <RestoreCard unsynced={unsynced} onRecheck={recheck} />
       </div>
+      <OfflineCard />
     </div>
+  );
+}
+
+/**
+ * 这台设备断网时能不能用（lib/offline.ts）。
+ * 文件平时会自己存好，这张卡只负责让她出门前能确认一眼；差了的可以当场补。
+ */
+function OfflineCard() {
+  const [st, setSt] = useState<OfflineState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void offlineState().then((s) => {
+      if (alive) setSt(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const missing = st ? st.total - st.cached : 0;
+  return (
+    <section className={CARD}>
+      <h2 className={CARD_TITLE}>断网时能不能用</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {st === null
+          ? "正在看…"
+          : st.kind === "desktop"
+            ? "桌面版的程序本来就在这台电脑上，断网照常能用。"
+            : st.kind === "unsupported"
+              ? "这个浏览器存不了离线要用的文件，断网时打不开。"
+              : st.kind === "unknown"
+                ? "现在拿不到文件清单，多半是没联网、而且这台设备还没存过。联网后再来看。"
+                : missing === 0
+                  ? "这台设备已经存好了。断网也能打开、能记东西，代码题和新概念照常能做；联网后自动同步。"
+                  : `还差 ${missing} 个文件没存（共 ${st.total} 个）。联网开着这个站它会自己补齐，也可以现在存。`}
+      </p>
+      {st?.kind === "ok" && missing > 0 && (
+        <Button
+          className="mt-3"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void warmOffline()
+              .then(setSt)
+              .finally(() => setBusy(false));
+          }}
+        >
+          {busy ? "正在存…" : "现在存好"}
+        </Button>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        每台设备各存各的，第一次要在有网的时候打开一次。断网期间记的东西先留在这台设备上；
+        要是两台设备都改了同一条，联网后以后改的那次为准。
+      </p>
+    </section>
   );
 }
 

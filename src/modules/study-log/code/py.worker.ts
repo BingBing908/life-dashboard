@@ -2,7 +2,7 @@ import { RUNNER_PY } from "./runnerPy";
 
 /**
  * Python 跑在 worker 里：她写出死循环时页面不会跟着卡死，主线程还能把 worker 杀掉重来。
- * Pyodide 的文件由 vite.config.ts 的 pyodideAssets 插件放在站内 `pyodide/` 下（**不走 CDN**）。
+ * Pyodide 的文件由 vite.config.ts 的 pyodideAssets 插件放在站内 `pyodide-<版本>/` 下（**不走 CDN**）。
  */
 interface Py {
   runPython(code: string): unknown;
