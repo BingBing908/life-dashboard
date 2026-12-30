@@ -9,9 +9,9 @@ import { supabase } from "./supabase";
  * 各表独立 try/catch：某表出错（比如还没建好）不影响其它表。
  */
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
-const TABLES: { name: string; pk: string }[] = [
+export const TABLES: { name: string; pk: string }[] = [
   { name: "mini_tables", pk: "id" },
   { name: "mini_table_rows", pk: "id" },
   { name: "study_subjects", pk: "id" },
@@ -34,7 +34,8 @@ function isNewer(a: unknown, b: unknown): boolean {
   return String(a ?? "") > String(b ?? "");
 }
 
-async function upsertLocal(
+/** 写一行进本地库（有就覆盖）。备份恢复也用它，时间戳由调用方负责 */
+export async function upsertLocal(
   db: Awaited<ReturnType<typeof getDb>>,
   table: string,
   pk: string,

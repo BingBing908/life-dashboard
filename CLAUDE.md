@@ -78,7 +78,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 
 ## 模块现状（硬规矩；细节看 `docs/模块详情.md`）
 
-`registry.ts` 注册 9 个：**项目台账 `projects`** / **时间轴 `study-plan`** / **日程 `schedule`** / **待办 `todo`** /
+`registry.ts` 注册 10 个：**备份 `backup`** / **项目台账 `projects`** / **时间轴 `study-plan`** / **日程 `schedule`** / **待办 `todo`** /
 **饮食 `supplement`** / **日日学 `study-log`** / **小表格 `mini-table`** / **书架 `bookshelf`** /
 **备忘录 `notes`**。仪表盘壳子＝**今日总览**（`DashboardShell`，唯一允许跨模块读数据的地方）。
 打卡 `habit-checkin` 未单独注册，嵌在待办页右栏。
@@ -152,6 +152,9 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - **总览 · 四条线的目标她自己能改**（2026-12-23，`components/dashboard/goals.ts`）：验收日、体重目标、三条线的目标标签存在 `app_settings` 的 `goal:*`。
   ⚠️ `seed.ts` 的 `ACCEPTANCE_DATE`／`LINE_TARGETS[].target` 和原来总览里的 58 **现在只是默认值**——要读当前目标走 `getGoals()`，别再直接 import 常量；**改 seed 不会改她看到的**（她存过一次之后）。
   ⚠️ 过了验收日：卡片头不倒数成负数，给「定下一个目标／先收起来」。`goal:folded` 存的是**被收起的那个日期**，所以定了新日期自动展开，别改成存布尔。
+- **备份 `backup`**（2026-12-30）：15 张表存成一个 JSON 文件；恢复＝先同步成功、再逐条比对、她自己勾。
+  ⚠️⚠️ **恢复绝不能改成「整库换回备份」**，那就是「一键同步」复活。默认只勾「现在彻底没有的」；删过的、改过的要她手动勾；永远不删东西。
+  ⚠️ 新加的表进了 `sync.ts` 的 `TABLES` 就自动进备份；有唯一约束的还要进 `backup/data.ts` 的 `NATURAL`。备份文件别进仓库（已 gitignore）。
 - **项目台账 `projects`**（2026-12-30）：存 `study_entries` 的 board=`project`，`entry_date` 刻意为 null。
   ⚠️ 改 meta 一律走 `editProject`（排队 + 每次重读再合并），几个输入框各自自动保存会互相盖。
   ⚠️ 云端谁都能读：**我别往里填公司的客户名、数字**，内容由她自己写。
