@@ -270,6 +270,8 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - **`try/**` 分支只构建、不部署**（2026-12-30 加）：没把握的改动先推 `try/<名字>`，构建绿了再合进 master，线上不受影响。
 - ⚠️ **2027-01-01 的修复都在本地分支 `fix-0101` 上，线上还没有**（公开仓库等她删掉重建；逐项状态在 `private/审计清单-20270101.md`）。
   她建好新仓库后推上去的是这个分支的顶端，推成 `master`。
+  **离线外壳、同步核心的改动各在一条单独的本地分支上，没有合进 `fix-0101`**（分支名和上线前要实测的步骤在审计清单「隔离分支」一节）：
+  这两处错了就是白屏或丢数据，必须先在真实浏览器里按步骤测过再合，别因为构建是绿的就顺手合进去。
 - **看 CI 不用 token**：`curl https://api.github.com/repos/BingBing908/life-dashboard/commits/<sha>/check-runs`；
   报错在 `annotations_url` 里（公开可读，workflow 里那段 `::error::` 别删）。构建 + 部署约 2–4 分钟，用 `run_in_background` 等。
 - ⚠️ **不是每台机器都有 Node**（没有就跑不了 `npm run build`／`npm run dev`；先 `node -v` 问一下，哪台有写在 `private/personal.md`）。没有 Node 时的验收路径：
