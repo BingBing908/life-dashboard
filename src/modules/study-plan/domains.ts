@@ -157,6 +157,30 @@ export function domainTimeLabel(d: Domain, list: PlanItem[]): string {
 }
 
 /**
+ * 「临时加一条」该写进 `time_slot` 的时段＝**这个域今天的起止**（轴上那张卡显示的那一段）。
+ *
+ * 为什么不能留空（2027-01-01 修）：`domainItems` 按**开始时间**把条目归域，没写钟点的条目开始时间算 0，
+ * 凡是带 `timeMin` 的域（学习／日日学／课程／晚上的英语／傍晚／睡前）都收不到它——
+ * 加完在哪个域里都看不见，页头「今日 x/y」的分母却多了 1。
+ *
+ * 起点取今天这个域里最早的那条的开始时间；域里没有带钟点的条目就用域自己的 `start`
+ * （`DOMAINS` 里每个 plan 域的 `start` 都落在它自己的窗口里——**新加域时保持这一点**）。
+ * 所以写出来的时段一定被同一个域收回来。
+ * 算不出结束时间（域里今天没有带钟点的条目）时只写开始时间，不编一个结束。
+ */
+export function domainSlot(d: Domain, list: PlanItem[]): string {
+  let from = Infinity;
+  for (const it of domainItems(d, list)) {
+    const v = slotStartMin(it);
+    if (v > 0) from = Math.min(from, v);
+  }
+  if (from === Infinity) from = d.start;
+  const to = domainEndMin(d, list);
+  const f = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  return to > from ? `${f(from)}–${f(to)}` : f(from);
+}
+
+/**
  * 「今日计划」清空时的反馈（2026-07-28 Rosie 要求）：
  * · 全部做完（未完成栏是空的）→ 放烟花 + 「都处理完了 🎉」
  * · 有标了「未完成」的 → **不放烟花**，给一句鼓励语

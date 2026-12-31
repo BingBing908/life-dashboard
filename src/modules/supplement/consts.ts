@@ -58,3 +58,15 @@ export const DRINK_COLOR: Record<DrinkSubtype, { dot: string; chip: string }> = 
   果茶: { dot: "bg-green-500", chip: "bg-green-50 text-green-700" },
   酸奶: { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-700" },
 };
+
+/**
+ * 按品类取配色，**品类不在表里也不会崩**。
+ *
+ * `subtype` 在类型上只有三种，但那是库里读出来的字符串：老数据、别的设备上的新品类、
+ * 手工写进云端的行都可能是表里没有的值。直接 `DRINK_COLOR[x].dot` 遇到这种行会取到 undefined、
+ * 整页渲染崩掉。兜底用酸奶那一档——月历 `colorOf` 对「不是奶茶也不是果茶」的本来就是这个紫。
+ */
+export function drinkColor(subtype: string): { dot: string; chip: string } {
+  const table: Record<string, { dot: string; chip: string } | undefined> = DRINK_COLOR;
+  return table[subtype] ?? DRINK_COLOR.酸奶;
+}

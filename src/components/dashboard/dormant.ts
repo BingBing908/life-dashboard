@@ -1,6 +1,6 @@
 import { daysBetween } from "@/lib/dates";
 import type { DayWeight } from "@/modules/supplement/data";
-import type { Touch } from "./comeback";
+import { planOnly, type Touch } from "./comeback";
 
 /**
  * 「收起休眠模块」的数据层（2026-12-22）。
@@ -27,9 +27,14 @@ export const DORMANT_LABEL: Record<DormantKey, string> = {
   weight: "体重",
 };
 
-/** 每一块看哪几张表的痕迹（表名必须在 comeback.ts 的 ACTIVITY_TABLES 里，否则永远读不到） */
+/**
+ * 每一块看哪几项痕迹（键必须是 comeback.ts 的 `tableTouches` 给得出来的，否则永远读不到）。
+ *
+ * ⚠️ 时间轴看的是 `planOnly(...)` 那两项，不是整张表：待办的笔记和「今天做不了」也存在这两张表里
+ * （`item_id` 是待办的 id）。看整张表的话，她在待办页每写一句进度，时间轴就被当成「刚用过」，永远收不起来。
+ */
 const SOURCES: Record<Exclude<DormantKey, "weight">, string[]> = {
-  plan: ["plan_checks", "plan_notes"],
+  plan: [planOnly("plan_checks"), planOnly("plan_notes")],
   habit: ["habit_checkins"],
   cal: ["meal_log", "treat_log"],
 };

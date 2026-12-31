@@ -172,11 +172,16 @@ export async function touchTodo(id: string): Promise<void> {
  *
  * ⚠️ 学习类的过滤（`source==='study'`／同名计划条目）留给调用方——那是各页面的显示口径，
  * 这里只管"哪天的事"。
+ *
+ * `hasWorkBlock`＝那一天的日程里有没有「工作」块（工作日都有；周末只有排了加班才有）。
+ * **没有的那天只认明确排在那天的、或那天做完的**，逾期顺延过来的不算——周六打开不该被周五没做完的活堆一列。
+ * ⚠️ 这条周末规矩只写在这里：时间轴「当前」的工作域、时间轴「本周」、日程周视图三处都传这个参数，
+ *   别在各自页面里再写一遍过滤（2027-01-01 之前「本周」漏了，周五顺延的会列在周六底下）。
  */
-export function todosOnDate(todos: Todo[], date: string, today: string): Todo[] {
+export function todosOnDate(todos: Todo[], date: string, today: string, hasWorkBlock = true): Todo[] {
   return todos.filter((t) => {
     if (t.done) return localDateOf(t.done_at) === date;
-    if (date === today) return !!t.due_date && t.due_date <= today;
+    if (date === today) return !!t.due_date && (hasWorkBlock ? t.due_date <= today : t.due_date === today);
     return date > today && t.due_date === date;
   });
 }

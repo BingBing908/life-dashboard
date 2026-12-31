@@ -31,6 +31,20 @@ export const COMEBACK_GAP_DAYS = 4;
  *  study_entries 也不能看 updated_at（我注入、重排日期都会动它），日日学改看 meta 里的日期。 */
 const ACTIVITY_TABLES = ["plan_checks", "plan_notes", "meal_log", "habit_checkins", "treat_log", "notes"];
 
+/**
+ * 这两张表里**不全是时间轴的行**：待办的「实际做了什么」和「今天做不了」也借它们存（`item_id` 是待办的 id）。
+ * 所以 `tableTouches` 给它们各多出一份「只算时间轴条目」的痕迹，键是 `planOnly(表名)`：
+ *  · 回来模式照旧看整张表——在待办页写了一句笔记，当然算她来过；
+ *  · 「时间轴休眠了没有」（dormant.ts）只看这一份——否则她天天在待办页记进度，
+ *    一次没打开过的时间轴就永远不算休眠，总览上一直挂着一排 0。
+ */
+const PLAN_ITEM_TABLES = ["plan_checks", "plan_notes"];
+
+/** `tableTouches` 结果里「这张表里属于时间轴条目的那部分」的键 */
+export function planOnly(table: string): string {
+  return `${table}#plan`;
+}
+
 /** 这几类不算「日日学的一条」：书架是收藏，项目台账是她自己写的，代码题另有自己的一行 */
 const NOT_DAILY = new Set(["book", "movie", "project", "code"]);
 
@@ -86,6 +100,10 @@ export interface Touch {
  * **两处共用这一次查询，别各查各的**。
  *
  * ⚠️ 上界卡在「明天 0 点」：云端有一批 `updated_at=2027-01-01` 的旧墓碑行，不卡的话 MAX 永远是 2027。
+ *
+ * 结果里除了每张表一项，`plan_checks`／`plan_notes` 还各有一项 `planOnly(表名)`：只算 `item_id` 是时间轴条目的行
+ * （见 `PLAN_ITEM_TABLES`）。它是整张表那一项的子集，日期不会更晚，所以 `lastActiveBefore` 把所有项一起取最大值时
+ * 结论不受影响——**回来模式的口径没变**。
  */
 export async function tableTouches(today: string): Promise<Record<string, Touch>> {
   // 本地今天/明天 0 点对应的 UTC 时刻；库里的时间戳都是 toISOString() 的 Z 结尾格式，字符串可比
@@ -93,16 +111,27 @@ export async function tableTouches(today: string): Promise<Record<string, Touch>
   const endIso = new Date(`${addDays(today, 1)}T00:00:00`).toISOString();
   const out: Record<string, Touch> = {};
   const db = await getDb();
+  const touchOf = async (table: string, extra: string): Promise<Touch> => {
+    const r = await db.select<{ a: string | null; b: string | null }[]>(
+      `SELECT MAX(CASE WHEN updated_at < $1 THEN updated_at END) AS a, MAX(updated_at) AS b
+       FROM ${table} WHERE deleted_at IS NULL AND updated_at < $2${extra}`,
+      [startIso, endIso],
+    );
+    return { before: localDate(r[0]?.a), upto: localDate(r[0]?.b) };
+  };
   for (const t of ACTIVITY_TABLES) {
     try {
-      const r = await db.select<{ a: string | null; b: string | null }[]>(
-        `SELECT MAX(CASE WHEN updated_at < $1 THEN updated_at END) AS a, MAX(updated_at) AS b
-         FROM ${t} WHERE deleted_at IS NULL AND updated_at < $2`,
-        [startIso, endIso],
-      );
-      out[t] = { before: localDate(r[0]?.a), upto: localDate(r[0]?.b) };
+      out[t] = await touchOf(t, "");
     } catch {
       // 某张表读不了（老库缺表）就当它没有痕迹，别让整个总览跟着挂
+    }
+  }
+  for (const t of PLAN_ITEM_TABLES) {
+    try {
+      // 已经删掉的时间轴条目也算：打过的勾是既成事实。待办的 id 不在 plan_items 里，自然被排除
+      out[planOnly(t)] = await touchOf(t, " AND item_id IN (SELECT id FROM plan_items)");
+    } catch {
+      // 同上。这一项缺了，时间轴只是不会被收起（dormant.ts：没有痕迹不算休眠），不会误收
     }
   }
   return out;

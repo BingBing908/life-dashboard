@@ -107,7 +107,7 @@ export function WordTable({ table, onBack }: { table: MiniTable; onBack: () => v
   return (
     <div className="flex h-full flex-col p-6">
       <div className="mb-3 flex shrink-0 items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={onBack}>
+        <Button variant="ghost" size="icon" title="返回小表格" aria-label="返回小表格" onClick={onBack}>
           <ArrowLeft className="size-4" />
         </Button>
         <div className="min-w-0">

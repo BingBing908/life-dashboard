@@ -234,17 +234,55 @@ export function DashboardShell({ onOpenModule }: Props) {
   // 当「前晚」一起补**的。所以两格就够，加第三格反而是多余的入口。
   const [wLastPm, setWLastPm] = useState("");
   const [wAm, setWAm] = useState("");
+  /** 下面那一大批读库有没有失败（失败时各格一直是「…」，得有一句话说明不是还在读） */
+  const [loadFailed, setLoadFailed] = useState(false);
 
+  /**
+   * 隔夜开着：`today` 是渲染时算的，没有东西触发渲染它就一直停在昨天。
+   * 每分钟、以及窗口回到前台时看一眼，日期翻了就重渲染一次 ⇒ 下面那个 effect（依赖 `today`）跟着重读。
+   * ⚠️ 不能只靠「她下一次点什么」来触发：那一次往往正是在体重框里打字，重读会把框里的值换成新一天的，
+   *   刚打的第一个字就没了。
+   */
+  const [, setDayTick] = useState(0);
   useEffect(() => {
-    getPeriodOn().then(setPeriodState).catch(() => {});
-    getGoals().then(setGoals).catch(() => setGoals(defaultGoals()));
+    const check = () => {
+      if (todayStr() !== today) setDayTick((n) => n + 1);
+    };
+    const timer = window.setInterval(check, 60_000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [today]);
+
+  // 依赖 today：日期翻了整批重读（原来是 []，隔夜开着的页面上「今天」的数、两格体重都还是昨天的）。
+  // 这里面**只有读**（和两条 localStorage 的骨架提示），重跑没有副作用。
+  useEffect(() => {
+    // 重跑时上一轮可能还没读完：它晚到的结果不能盖掉这一轮的
+    let alive = true;
+    setLoadFailed(false);
+    getPeriodOn()
+      .then((v) => {
+        if (alive) setPeriodState(v);
+      })
+      .catch(() => {});
+    getGoals()
+      .then((v) => {
+        if (alive) setGoals(v);
+      })
+      .catch(() => {
+        if (alive) setGoals(defaultGoals());
+      });
     getWeightLog().then((w) => {
+      if (!alive) return;
       setWeightLog(w);
       setWLastPm(w[yesterday]?.pm != null ? String(w[yesterday].pm) : "");
       setWAm(w[today]?.am != null ? String(w[today].am) : "");
     }).catch(() => {});
     (async () => {
-      const today = todayStr();
       const tNum = dayNumOf(today);
       const [items, todos, meals, calTarget, eaten, habits, checkins, entries, latestDone, latestNote] =
         await Promise.all([
@@ -323,6 +361,8 @@ export function DashboardShell({ onOpenModule }: Props) {
       } catch {
         dormant = [];
       }
+      // 这一轮已经作废（日期又翻了、或页面卸载了）：别拿过期的结论去写提示和画面
+      if (!alive) return;
       try {
         if (dormant.length) localStorage.setItem(DORMANT_HINT_KEY, dormant.join(","));
         else localStorage.removeItem(DORMANT_HINT_KEY);
@@ -361,8 +401,13 @@ export function DashboardShell({ onOpenModule }: Props) {
           ...buildPlanLines(items, week, latestDone, latestNote, today, entries),
         ],
       });
-    })().catch(() => {});
-  }, []);
+    })().catch(() => {
+      if (alive) setLoadFailed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [today, yesterday]);
 
   async function togglePeriod() {
     const next = !periodOn;
@@ -478,6 +523,8 @@ export function DashboardShell({ onOpenModule }: Props) {
           🩸 经期{periodOn ? "中 · 已避开腹部 + 停保健品" : "模式"}
         </button>
       </div>
+
+      {loadFailed && <p className="mb-4 text-sm text-muted-foreground">没读出来，刷新试试。</p>}
 
       {cb && !full && <ComebackCard rows={cb} onShowFull={() => nav(["full"])} />}
       {/* 往回退一档：all → full（回来模式）或默认；full → 三件事 */}

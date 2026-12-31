@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/Collapse";
@@ -68,6 +68,12 @@ function Page() {
   const nextWeek = sub[0] === "next";
   const weekStart = addDays(mondayOf(todayStr()), nextWeek ? 7 : 0);
   const [items, setItems] = useState<PlanItem[]>([]);
+  /**
+   * 没套经期的原始条目。周历画的是 `items`（经期开着时标题、说明换成了经期版），
+   * **编辑区拿的是这一份**——否则保存时会把经期文案当成正式内容写回库里
+   * （`editItemFrom` 是把传进去的整条和改动合并后写的）。
+   */
+  const [rawItems, setRawItems] = useState<PlanItem[]>([]);
   const [weekChecks, setWeekChecks] = useState<Record<string, Map<string, CheckStatus>>>({});
   const [weekMeals, setWeekMeals] = useState<Record<string, Record<string, string>>>({});
   /** 过滤掉学习类之后的全部待办（哪天显示哪条交给 todosOnDate 按天算） */
@@ -81,10 +87,15 @@ function Page() {
   // 否则编辑区里「仅这一天」会悄悄指向另一周的日期。
   const [selected, setSelected] = useState<{ ids: string[]; day: number | null; week: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  /** 读库失败过（和「这一周真的什么都没排」要分得开） */
+  const [loadFailed, setLoadFailed] = useState(false);
+  /** 编辑区外面那层，选中块之后把它滚进视野用 */
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
     const today = todayStr();
     const [list, periodOn, todos] = await Promise.all([listAllItems(), getPeriodOn(), listTodos()]);
+    setRawItems(list);
     setItems(list.map((i) => applyPeriod(i, periodOn)).filter((i): i is PlanItem => i !== null));
     // ⚠️⚠️ 工作块只放**工作**待办，学习类一律挡在外面（2026-09-22 Rosie 截图：
     // 周二工作块里混着「新概念学习／口语跟读／单词背诵」）。两道闸：
@@ -135,7 +146,7 @@ function Page() {
       await ensureSeedAdditions().catch(() => {});
       await reload();
     })()
-      .catch(() => {})
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoaded(true));
   }, [reload]);
 
@@ -144,13 +155,20 @@ function Page() {
   const onChanged = useCallback(
     (swap?: [string, string]) => {
       if (swap) setSelected((s) => (s ? { ...s, ids: s.ids.map((id) => (id === swap[0] ? swap[1] : id)) } : s));
-      void reload();
+      reload().catch(() => setLoadFailed(true));
     },
     [reload],
   );
 
+  // 从 rawItems 取（见它的注释）：编辑区里看到的、对照的、存回去的都是正式内容，不是经期版
   const selectedItems =
-    selected && selected.week === weekStart ? items.filter((i) => selected.ids.includes(i.id)) : null;
+    selected && selected.week === weekStart ? rawItems.filter((i) => selected.ids.includes(i.id)) : null;
+
+  // 编辑区在周历下面，周历有一千多像素高：点了块不滚过去的话，看起来像点了没反应。
+  // `nearest`＝已经看得见就不动（保存后换 id 也会走到这里，那时不该跳）
+  useEffect(() => {
+    if (selected) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [selected]);
 
   return (
     <div className={PAGE}>
@@ -198,6 +216,7 @@ function Page() {
         </div>
       ) : loaded ? (
         <>
+          {loadFailed && <p className="mb-3 text-sm text-muted-foreground">没读出来，刷新试试。</p>}
           {addCtx && (
             <AddPanel
               key={`${addCtx.slot ?? ""}|${addCtx.days ?? ""}|${addCtx.date ?? ""}`}
@@ -244,13 +263,15 @@ function Page() {
               setAddCtx({ slot, days: String(dayNum), date: addDays(weekStart, dayNum - 1) })
             }
           />
-          <EditorPanel
-            selected={selectedItems}
-            day={selected?.day ?? null}
-            weekStart={weekStart}
-            onChanged={onChanged}
-            onClose={() => setSelected(null)}
-          />
+          <div ref={editorRef}>
+            <EditorPanel
+              selected={selectedItems}
+              day={selected?.day ?? null}
+              weekStart={weekStart}
+              onChanged={onChanged}
+              onClose={() => setSelected(null)}
+            />
+          </div>
         </>
       ) : (
         <p className="py-8 text-sm text-muted-foreground">读取本周计划…</p>

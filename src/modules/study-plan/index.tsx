@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { PAGE } from "@/lib/ui";
-import { addDays, formatDateCn, localDateOf, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, formatDateCn, mondayOf, todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import { type AppModule } from "../types";
 import {
@@ -67,6 +67,7 @@ import {
   autoDomainKey,
   domainEndMin,
   domainItems,
+  domainSlot,
   domainTimeLabel,
   nowMinutes,
   pickCheer,
@@ -160,16 +161,23 @@ function Page() {
   const [weekChecks, setWeekChecks] = useState<Record<string, Map<string, CheckStatus>>>({});
   /** 日日学块的「今天进展」几行字（自动统计，见 study-log 的 todayStudySummary） */
   const [studyLines, setStudyLines] = useState<string[]>([]);
+  /** 本周**已经过去的天**各自的笔记（日期 → 条目 id → 笔记），「本周」视图只读显示。今天的在上面的 `notes` 里 */
+  const [weekNotes, setWeekNotes] = useState<Record<string, Record<string, string>>>({});
+  /** 有哪一样没读出来（读失败和「今天真的没有安排」要分得开）。页头下面给一行小字 */
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoadFailed(false);
+    const fail = () => setLoadFailed(true);
     // ⚠️ 别直接 setItems(seedIfEmpty 的返回值)：它是会话级缓存的单例 Promise（StrictMode 防双跑），
     // 拿到的是本会话**第一次**读库的列表——她在日程页改完切回来会看到幽灵旧数据（2026-09-20 实锤）。
     // 播种自愈归它，数据必须现查。
     seedIfEmpty()
       .then(() => listItems())
-      .then(setItems);
+      .then(setItems)
+      .catch(fail);
     // 全天轴（2026-09-20 J3 改版）：骨架条目 + 今天的三餐内容（饮食模块互通，只读展示）
-    listAllItems().then((all) => setFrames(all.filter((i) => i.track === "frame"))).catch(() => {});
+    listAllItems().then((all) => setFrames(all.filter((i) => i.track === "frame"))).catch(fail);
     getMeals(today)
       .then((m) =>
         setMealTexts({
@@ -178,25 +186,28 @@ function Page() {
           晚餐: m.晚.content ?? "",
         }),
       )
-      .catch(() => {});
-    listCheckStatus(today).then(setCheckMap);
-    getCycleStart().then(setCycleStart);
-    getPeriodOn().then(setPeriodState);
-    listNotes(today).then((m) => setNotes(Object.fromEntries(m)));
-    listTodos().then(setTodos);
-    listChecks(yesterday).then(setYChecks);
+      .catch(fail);
+    listCheckStatus(today).then(setCheckMap).catch(fail);
+    getCycleStart().then(setCycleStart).catch(fail);
+    getPeriodOn().then(setPeriodState).catch(fail);
+    listNotes(today).then((m) => setNotes(Object.fromEntries(m))).catch(fail);
+    listTodos().then(setTodos).catch(fail);
+    listChecks(yesterday).then(setYChecks).catch(fail);
     // 日日学块的「今天进展」：读日日学条目、算今天标完了哪些组（逻辑在 study-log，这里只调用）
     listAllEntries()
       .then((es) => setStudyLines(todayStudySummary(es, today)))
       .catch(() => setStudyLines([]));
-    // 载入本周「今天及以前」各天的打卡状态，供一周视图补卡
+    // 载入本周「今天及以前」各天的打卡状态，供一周视图补卡；已过的天顺带读那天的笔记（只读显示）
     (async () => {
       const wk: Record<string, Map<string, CheckStatus>> = {};
+      const wn: Record<string, Record<string, string>> = {};
       for (const d of weekDates) {
         if (d <= today) wk[d] = await listCheckStatus(d);
+        if (d < today) wn[d] = Object.fromEntries(await listNotes(d));
       }
       setWeekChecks(wk);
-    })();
+      setWeekNotes(wn);
+    })().catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, yesterday]);
 
@@ -243,8 +254,18 @@ function Page() {
   const studyTitles = new Set(
     items.filter((i) => i.track === "english" || i.track === "ai" || i.track === "cert").map((i) => i.title),
   );
-  /** 今天的日程里有没有「工作」块（工作日都有；周末只有她自己在日程页给这一天加了才有） */
-  const hasWorkBlock = frames.some((f) => f.title === "工作" && matchesDay(f, todayNum, today));
+  /**
+   * 工作待办（滤掉学习类、放久了的）全集。哪天显示哪几条交给 `todosOnDate`——「当前」的工作域和「本周」共用。
+   * ⚠️ 必须定义在 `overtimeNoBlock` 之前：下面的 `todaysWorkTodos()` 是函数声明、会被提前，
+   *   周末那一行在渲染中途就调它；这个 const 要是还在后面，周末一打开就是「初始化之前访问」整页白屏。
+   */
+  const workTodos = todos.filter(
+    (t) => !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
+  );
+  /** 某一天的日程里有没有「工作」块（工作日都有；周末只有她自己在日程页给那一天加了才有） */
+  const hasWorkBlockOn = (dayNum: number, date: string) =>
+    frames.some((f) => f.title === "工作" && matchesDay(f, dayNum, date));
+  const hasWorkBlock = hasWorkBlockOn(todayNum, today);
   /**
    * 周末加班（2026-12-31 她：「周末确实不应该有工作区，但不能不兼容工作，因为我周末有可能会加班」）。
    * 周末平时不出工作域；这两种情况才出：
@@ -285,9 +306,22 @@ function Page() {
 
   /** 全天轴（2026-09-20 Rosie 选 J3 迷你卡轴 + 要求「把全天的日程盖上去」）：
    *  领域卡（可点，进右侧大卡）+ 骨架卡（三餐/通勤/日日学/家务等，背景信息）按时间混排。
-   *  工作日/周末自动不同——骨架和条目本来就带 days。骨架里的「工作」不放（工作域卡已有）、
-   *  「缓冲」不放（5 分钟填缝是噪音）。三餐卡显示饮食模块填的内容（早餐｜茶叶蛋+豆浆），
-   *  点三餐跳饮食页、点日日学跳日日学。 */
+   *  工作日/周末自动不同——骨架和条目本来就带 days。「缓冲」不放（5 分钟填缝是噪音）。
+   *  三餐卡显示饮食模块填的内容（早餐｜茶叶蛋+豆浆），点三餐跳饮食页、点日日学跳日日学。
+   *
+   *  骨架里的「工作」：**只有被工作域拿去当时段的那一块不放**（工作域卡已经代表它了，见 `workedByDomain`），
+   *  其余的照常是一张骨架卡——晚餐后那块 17:20–17:45 就是这样（`workWindowFromSchedule` 的注释写明了
+   *  「后面那一小块以独立骨架卡的形式显示」）。⚠️ 2027-01-01 之前这里把标题是「工作」的一律滤掉，
+   *  那是只有上下午各一块时写的；晚餐后那块加进来之后它就从轴上整个消失了，17:20 之后红线落在空档里。 */
+  const workWindows = domains
+    .map((d) => workWindowFromSchedule(d, frames, todayNum, today))
+    .filter((w): w is { s: number; e: number } => w !== null);
+  /** 这块「工作」骨架是不是已经由某个工作域代表了（时段对得上），或者没写钟点、轴上没处放 */
+  const workedByDomain = (f: PlanItem) => {
+    const s = slotStartMin(f);
+    const e = slotEndMin(f);
+    return !(s > 0 && e > s) || workWindows.some((w) => w.s === s && w.e === e);
+  };
   const axisRows: (
     | { kind: "domain"; key: string; start: number; end: number; d: Domain }
     | { kind: "frame"; key: string; start: number; end: number; it: PlanItem; label: string; jump?: string }
@@ -301,7 +335,7 @@ function Page() {
       return { kind: "domain" as const, key: `d-${d.key}`, start: s === Infinity ? d.start : s, end: domainEndMin(d, todays), d };
     }),
     ...frames
-      .filter((f) => matchesDay(f, todayNum, today) && f.title !== "工作" && f.title !== "缓冲")
+      .filter((f) => matchesDay(f, todayNum, today) && f.title !== "缓冲" && !(f.title === "工作" && workedByDomain(f)))
       .map((f) => ({
         kind: "frame" as const,
         key: `f-${f.id}`,
@@ -339,12 +373,8 @@ function Page() {
    *  ② 本该被 `t.source === "study"` 挡住，但**云端 todos 表还没加 source 列**（她那句 ALTER 还没跑），
    *     同步下来 source 恒为空 ⇒ 过滤形同不存在。
    * 所以这里再加一道**按标题**的兜底：标题跟任一学习计划条目同名的待办，不进工作域。
-   * 待办页 `isStudyShadow` 用的是同一个思路，别只改一处。（`studyTitles` 的定义在上面域列表之前。）
+   * 待办页 `isStudyShadow` 用的是同一个思路，别只改一处。（`studyTitles`、`workTodos` 的定义在上面域列表之前。）
    */
-  /** 工作待办（滤掉学习类）全集——「本周」视图按天分配时用，口径同日程周视图 */
-  const workTodos = todos.filter(
-    (t) => !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title),
-  );
   /**
    * 工作域「今天该露面」的待办：未完成的（due≤今天，含逾期）+ **今天**完成的。
    * 今天以前就完成的不算——那些归待办页的「历史已完成」。
@@ -353,14 +383,15 @@ function Page() {
    * `due_date <= today`，把历史上所有标过「今天」且早已做完的待办算进了分母，
    * 于是出现「右边列表空的，左轴却显示工作 10/10」（2026-07-29 Rosie 发现）。
    * 跟 domainItems 同一个教训：同一套判断写两遍就会走偏。
+   *
+   * 「哪天的事」和「今天没有工作块时逾期顺延的不算」（见上面「周末加班」）都在 `todosOnDate` 里，
+   * 和下面「本周」视图、日程周视图是同一个函数。
+   * ⚠️ 后面那道 `due_date` 过滤是这个域原来就有的口径，没动：今天做完、但从没标过哪天做的待办不进工作域
+   *   （总览顶排的「待办 x/y」也是这么数的，两处要一致）。「本周」和日程会把它列在今天，这里不列。
    */
   function todaysWorkTodos(): Todo[] {
-    return todos
-      .filter(
-        (t) => t.due_date && t.due_date <= today && (!t.done || localDateOf(t.done_at) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title)
-          // 今天没有工作块（周末没排加班）⇒ 只认明确排在今天的、或今天做完的；逾期顺延过来的不算（见上面「周末加班」）
-          && (hasWorkBlock || !!t.done || t.due_date === today),
-      )
+    return todosOnDate(workTodos, today, today, hasWorkBlock)
+      .filter((t) => !!t.due_date && t.due_date <= today)
       .sort((a, b) => Number(!!a.done) - Number(!!b.done)); // 今天完成的沉到最下，不消失
   }
 
@@ -459,10 +490,15 @@ function Page() {
    * ⚠️ 2026-09-22 起 days 用 **`@今天`＝只记今天**，不再用 `String(dayNumOf(today))`（那是"以后每个周X"、
    * 会每周重复冒出来）。同「时间轴里的调整默认只作用于当天」这条规矩——
    * 想让某件事每周都做，去日程页加，那里才是排模板的地方。
+   *
+   * ⚠️ 时段写**这个域今天的起止**（`domainSlot`），不能留空：条目靠开始时间归域，没有钟点的条目
+   *   在带 `timeMin` 的域里哪个都收不到——加完就看不见，页头分母却多 1（2027-01-01 修）。
    */
-  async function addExtra(track: Track, title: string) {
+  async function addExtra(d: Domain, title: string) {
+    const track = d.tracks?.[0];
+    if (!track) return;
     const order = Math.max(0, ...items.map((i) => i.sort_order)) + 1;
-    const item = await createItem({ track, days: `@${today}`, time_slot: null, title }, order);
+    const item = await createItem({ track, days: `@${today}`, time_slot: domainSlot(d, todays), title }, order);
     setItems((its) => [...its, item]);
   }
 
@@ -470,6 +506,13 @@ function Page() {
     setNotes((s) => ({ ...s, [id]: v }));
     setNote(id, today, v);
   }
+
+  /**
+   * 页面上的条目是套过经期的（`shown`：经期开着时 swap 的条目标题、说明换成了经期版）。
+   * **交给 `editItemFrom`／`createItem` 的必须是没套过的原始那条**——它是把整条和改动合并后写库的，
+   * 传套过的进去，改一下时段就把经期文案写成了正式的标题和说明。
+   */
+  const rawOf = (item: PlanItem): PlanItem => items.find((x) => x.id === item.id) ?? item;
 
   /** 编辑后整表现查——editItemFrom 会给历史条目封存+另起新行（id 变了），本地打补丁跟不上 */
   async function refreshItems() {
@@ -479,7 +522,7 @@ function Page() {
   /** 所有编辑走 editItemFrom（2026-09-20 铁律「默认变更只变当天以及以后」）：
    *  历史条目＝旧行封存到昨天+新内容今天另起一行，过去的学习痕迹原样保留 */
   async function handleRename(item: PlanItem, title: string) {
-    await editItemFrom(item, { title }, today);
+    await editItemFrom(rawOf(item), { title }, today);
     await refreshItems();
   }
 
@@ -512,10 +555,12 @@ function Page() {
     const [first, ...rest] = lines;
     // 已经结束的旧行（「本周」里前几天的格子）：没有「以后」可改，也别从它身上再拆新条目
     if (isEnded(item, today)) return;
-    if (first !== item.title) await editItemFrom(item, { title: first }, today);
+    // 「改没改」比的是她看到的那个标题（经期开着时是经期版）；写库用原始条目（见 rawOf）
+    const raw = rawOf(item);
+    if (first !== item.title) await editItemFrom(raw, { title: first }, today);
     let order = Math.max(0, ...items.map((x) => x.sort_order));
     for (const ln of rest) {
-      await createItem({ track: item.track, days: item.days, time_slot: item.time_slot, title: ln, ...spanFrom(item, today) }, ++order);
+      await createItem({ track: raw.track, days: raw.days, time_slot: raw.time_slot, title: ln, ...spanFrom(raw, today) }, ++order);
       // 学习行不再复印进待办（2026-09-20 重构）：待办页「今日学习」直接引用 plan_items
     }
     await refreshItems();
@@ -523,11 +568,11 @@ function Page() {
 
   // 2026-09-20 起计划卡的详解/时间也可就地改（她按自己的思路学，内容她说了算）——同样只改今天起
   async function handleSetDetail(item: PlanItem, detail: string) {
-    await editItemFrom(item, { detail: detail || null }, today);
+    await editItemFrom(rawOf(item), { detail: detail || null }, today);
     await refreshItems();
   }
   async function handleSetSlot(item: PlanItem, slot: string) {
-    await editItemFrom(item, { time_slot: slot.trim() || null }, today);
+    await editItemFrom(rawOf(item), { time_slot: slot.trim() || null }, today);
     await refreshItems();
   }
 
@@ -614,6 +659,8 @@ function Page() {
           <span className="text-sm text-muted-foreground">{CYCLE_PHASES[(week - 1) % 4]}</span>
         </span>
       </div>
+
+      {loadFailed && <p className="mb-3 text-sm text-muted-foreground">没读出来，刷新试试。</p>}
 
       {tab === "current" ? (
         <>
@@ -784,7 +831,7 @@ function Page() {
                     placeholder={`临时加一条（只记今天，不会每周重复；记进「${active.name}」）`}
                     cta="新增"
                     variant="outline"
-                    onAdd={(title) => addExtra(active.tracks![0], title)}
+                    onAdd={(title) => addExtra(active, title)}
                   />
                 )}
               </div>
@@ -848,6 +895,8 @@ function Page() {
                           onEditTitle={(v) => handleRenameMulti(i, v)}
                           onEditDetail={(v) => handleSetDetail(i, v)}
                           onEditSlot={(v) => handleSetSlot(i, v)}
+                          // 清掉钟点之后还留在这个域里的才让清（否则它从这一页消失，见 ThreeRowCard 的说明）
+                          slotClearable={domainItems(active, [{ ...i, time_slot: null }]).length > 0}
                         />
                       ))}
                     {active.source === "todo" &&
@@ -916,7 +965,9 @@ function Page() {
                       withCheck={canBackfill}
                       noteGate={dateD === today}
                       state={dayState.get(item.id) ?? "pending"}
-                      noteVal={notes[item.id] ?? ""}
+                      // 笔记按「条目 + 日期」存：今天的可写；已过的天只读显示**那一天**的（saveNote 只会写今天）
+                      noteReadOnly={dateD < today}
+                      noteVal={(dateD === today ? notes[item.id] : weekNotes[dateD]?.[item.id]) ?? ""}
                       onNote={(v) => saveNote(item.id, v)}
                       onDone={() => setStatusForDate(item, dateD, "done")}
                       onSkip={() => setStatusForDate(item, dateD, "skip")}
@@ -928,8 +979,9 @@ function Page() {
                   ))}
                   {/* 那天的工作待办（2026-10-13 她：「在本周的时间轴里消失了」）。
                       只读一行——工作的勾在待办页和「当前」里打，这里只是让干过的活在本周留下痕迹。
-                      哪天显示哪条走 todosOnDate（和日程周视图同一个口径）。 */}
-                  {todosOnDate(workTodos, dateD, today).map((t) => (
+                      哪天显示哪条走 todosOnDate（和日程周视图、「当前」的工作域同一个口径）：
+                      那天没有工作块（周末没排加班）就只列明确排在那天的、或那天做完的。 */}
+                  {todosOnDate(workTodos, dateD, today, hasWorkBlockOn(d, dateD)).map((t) => (
                     <div
                       key={`${d}-todo-${t.id}`}
                       className="flex items-center gap-3 rounded-lg border border-dashed px-4 py-2.5 text-sm"

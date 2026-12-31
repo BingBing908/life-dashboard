@@ -9,12 +9,10 @@ export interface Habit {
   days: string;
 }
 
-/** date -> 1..7（周一=1） */
-export function dayNum(dateStr = todayStr()): number {
-  const d = new Date(dateStr + "T00:00:00");
-  return ((d.getDay() + 6) % 7) + 1;
-}
+// 「这天是周几」只有一份实现：`study-plan/data` 的 `dayNumOf`（1..7，周一=1）。
+// 这里原来有一份逐字的副本 `dayNum`，2027-01-01 删了；要用的地方直接引那边的。
 
+/** dNum：1..7（周一=1），用 `dayNumOf(日期)` 算 */
 export function habitOnDay(h: Habit, dNum: number): boolean {
   if (!h.days || h.days === "*") return true;
   return h.days.split(",").includes(String(dNum));

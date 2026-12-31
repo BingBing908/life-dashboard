@@ -169,7 +169,30 @@ function DoView({ u, next, onSaved, onOpen, onBack }: { u: NceUnit; next: NceUni
   const [ok, setOk] = useState<Set<string>>(() => new Set(u.work?.ok ?? []));
   const [miss, setMiss] = useState<Record<string, number>>(() => ({ ...u.work?.miss }));
   const [mine, setMine] = useState<Record<string, string>>(() => ({ ...u.work?.mine }));
-  const [seen, setSeen] = useState<Record<string, Verdict>>({});
+  /**
+   * `seen[k]`＝这道题**现在框里这份答案**已经判过了（存的是那次的判定）。改一个字就清掉（见 change）。
+   * 它管两件事：「对答案」只判没判过的；判过没改的不重复计错。
+   *
+   * ⚠️ 打开时要把「上次判错、之后没动过」的题先放进来（2027-01-01）：`seen` 只活在这个组件里，
+   * 离开再回来（或同步把页面重挂）就空了，于是那几道没碰过的错题点一下「对答案」又各记一次错，
+   * 错两次就能看答案。判据＝有错次、还没对、框里的答案和库里存着的一字不差。
+   * 判定不存库，这里现判一次（纯函数、不计错次）：如果现在判出来是对的
+   * （比如我后来把她的写法补进了标准答案），就不放进来，让她点「对答案」过掉。
+   */
+  const [seen, setSeen] = useState<Record<string, Verdict>>(() => {
+    const saved: Record<string, string> = u.work?.ans ?? {};
+    const out: Record<string, Verdict> = {};
+    for (const k of Object.keys(miss)) {
+      const cur = ans[k];
+      if (!((miss[k] ?? 0) > 0) || ok.has(k) || !cur?.trim() || cur !== saved[k]) continue;
+      const i = Number(k.slice(1));
+      const w = k[0] === "w" ? u.words[i] : undefined;
+      const q = k[0] === "q" ? u.qs[i] : undefined;
+      const v = w ? judgeWord(w.en, cur) : q ? judge(q, cur) : null;
+      if (v && !v.ok) out[k] = v;
+    }
+    return out;
+  });
   const [peek, setPeek] = useState<Set<string>>(new Set());
 
   const keys = [...u.words.map((_, i) => `w${i}`), ...u.qs.map((_, i) => `q${i}`)];

@@ -117,6 +117,15 @@ export async function setSuppTaken(
   );
 }
 
+/**
+ * 热量写库前取整。⚠️ 云端 `meal_log.calories`／`treat_log.calories` 是 integer：
+ * 本地 SQLite 不挑，小数照存；可同步上传时那一行会被云端拒掉，而上传是整批发的 ⇒ **整张表都传不上去**。
+ * 所以凡是往这两张表写热量的地方都先过这里。空的、不是数的一律当「没填」。
+ */
+function roundCal(v: number | null | undefined): number | null {
+  return v == null || !isFinite(v) ? null : Math.round(v);
+}
+
 export type DrinkSubtype = "奶茶" | "果茶" | "酸奶";
 
 /** 零食品类。⚠️ 零食**复用 `treat_log`**（2026-07-28 定：不建新表、零改库，Rosie 不用去 Supabase 跑 SQL）：
@@ -165,7 +174,7 @@ export async function logDrink(d: {
       d.brand ?? null,
       d.name ?? null,
       d.sugar ?? null,
-      d.calories ?? null,
+      roundCal(d.calories),
       f.created_at,
       f.updated_at,
       f.device_id,
@@ -190,7 +199,7 @@ export async function logSnack(s: {
       s.date ?? todayStr(),
       s.subtype,
       s.name ?? null,
-      s.calories ?? null,
+      roundCal(s.calories),
       f.created_at,
       f.updated_at,
       f.device_id,
@@ -209,7 +218,7 @@ export async function deleteTreat(id: string): Promise<void> {
 export async function setDrinkCalories(id: string, cal: number): Promise<void> {
   const db = await getDb();
   await db.execute("UPDATE treat_log SET calories = $1, updated_at = $2 WHERE id = $3", [
-    cal,
+    roundCal(cal),
     nowIso(),
     id,
   ]);
@@ -265,7 +274,13 @@ export async function getMeals(date: string): Promise<Record<MealKey, Meal>> {
   return base;
 }
 
-/** upsert 某天某餐（内容/热量任一改动都存） */
+/**
+ * upsert 某天某餐（内容/热量任一改动都存）。
+ *
+ * ⚠️ **查已有行不带 `deleted_at IS NULL`**（同 `study-plan/data.ts` 的 `setCheckStatus`）：
+ * 本地有 `UNIQUE(date, meal)`，那天那餐只要有过一行——哪怕是软删的——再 INSERT 就撞唯一约束、这一餐存不进去。
+ * 所以命中就 UPDATE 原来那行，顺手把 `deleted_at` 清掉让它活过来。
+ */
 export async function setMeal(
   date: string,
   meal: MealKey,
@@ -274,21 +289,22 @@ export async function setMeal(
 ): Promise<void> {
   const db = await getDb();
   const existing = await db.select<{ id: string }[]>(
-    "SELECT id FROM meal_log WHERE date = $1 AND meal = $2 AND deleted_at IS NULL",
+    "SELECT id FROM meal_log WHERE date = $1 AND meal = $2",
     [date, meal],
   );
   const ts = nowIso();
+  const cal = roundCal(calories);
   if (existing[0]) {
     await db.execute(
-      "UPDATE meal_log SET content = $1, calories = $2, updated_at = $3 WHERE id = $4",
-      [content || null, calories, ts, existing[0].id],
+      "UPDATE meal_log SET content = $1, calories = $2, deleted_at = NULL, updated_at = $3 WHERE id = $4",
+      [content || null, cal, ts, existing[0].id],
     );
   } else {
     const f = newRecordFields();
     await db.execute(
       `INSERT INTO meal_log (id, date, meal, content, calories, created_at, updated_at, device_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [f.id, date, meal, content || null, calories, f.created_at, f.updated_at, f.device_id],
+      [f.id, date, meal, content || null, cal, f.created_at, f.updated_at, f.device_id],
     );
   }
 }

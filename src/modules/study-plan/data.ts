@@ -417,15 +417,6 @@ export function applyPeriod(item: PlanItem, periodOn: boolean): PlanItem | null 
   return item;
 }
 
-export async function updateItemTitle(id: string, title: string): Promise<void> {
-  const db = await getDb();
-  await db.execute("UPDATE plan_items SET title = $1, updated_at = $2 WHERE id = $3", [
-    title,
-    nowIso(),
-    id,
-  ]);
-}
-
 /**
  * **只让某条在某一天不生效**——往 days 后面挂 `!日期`，重复规则本身一个字不动。
  *
@@ -455,15 +446,6 @@ export async function updateItemSlot(id: string, timeSlot: string, days: string)
   ]);
 }
 
-export async function updateItemDetail(id: string, detail: string): Promise<void> {
-  const db = await getDb();
-  await db.execute("UPDATE plan_items SET detail = $1, updated_at = $2 WHERE id = $3", [
-    detail,
-    nowIso(),
-    id,
-  ]);
-}
-
 export async function updateItemUrl(id: string, url: string): Promise<void> {
   const db = await getDb();
   await db.execute("UPDATE plan_items SET url = $1, updated_at = $2 WHERE id = $3", [
@@ -473,7 +455,8 @@ export async function updateItemUrl(id: string, url: string): Promise<void> {
   ]);
 }
 
-export async function deleteItem(id: string): Promise<void> {
+/** 真软删。只给 `retireOrDeleteItem` 用（今天才建的条目）；别的地方要删一律走它，别直接调这个 */
+async function deleteItem(id: string): Promise<void> {
   const db = await getDb();
   const ts = nowIso();
   await db.execute("UPDATE plan_items SET deleted_at = $1, updated_at = $1 WHERE id = $2", [ts, id]);

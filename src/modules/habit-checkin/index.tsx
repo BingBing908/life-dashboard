@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import { PAGE } from "@/lib/ui";
 import { addDays, mondayOf, todayStr } from "@/lib/dates";
 import type { AppModule } from "../types";
+import { dayNumOf } from "../study-plan/data";
 import {
   calcStreak,
   createHabit,
-  dayNum,
   deleteHabit,
   getCheckins,
   habitOnDay,
@@ -71,7 +71,7 @@ function Card() {
   const { habits, checkins, loaded } = useHabits();
   if (!loaded) return <p className="text-sm text-muted-foreground">加载中…</p>;
   const today = todayStr();
-  const todayHabits = habits.filter((h) => habitOnDay(h, dayNum(today)));
+  const todayHabits = habits.filter((h) => habitOnDay(h, dayNumOf(today)));
   if (todayHabits.length === 0)
     return (
       <p className="text-sm text-muted-foreground">
@@ -127,7 +127,7 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
   const [heatKey, setHeatKey] = useState(0);
   const today = todayStr();
   // 只显示今天该打卡的（工作日/周末不同）
-  const todayHabits = habits.filter((h) => habitOnDay(h, dayNum(today)));
+  const todayHabits = habits.filter((h) => habitOnDay(h, dayNumOf(today)));
   // 近 7 天，最左是 6 天前
   const recentDays = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   // 本周一~周日（周表格用）
@@ -152,13 +152,16 @@ export function HabitPanel({ compact = false, weekly = false }: { compact?: bool
     setNewName("");
     // 提示：若这个习惯今天不该打卡，列表里看不到，说一声免得以为没保存
     setAddHint(
-      habitOnDay(h, dayNum(today))
+      habitOnDay(h, dayNumOf(today))
         ? ""
         : `已添加「${name}」：每周${daysLabel(daysStr)}，今天不显示`,
     );
   }
 
   async function handleDelete(id: string) {
+    // 触屏上垃圾桶是常驻的，而且它紧挨着「改重复星期」那个小按钮，手指偏一点就点到了
+    const name = habits.find((h) => h.id === id)?.name;
+    if (!window.confirm(`删除打卡项「${name ?? "这一条"}」？它会从清单里消失；以前打过的卡还留在月历里。`)) return;
     setHabits((hs) => hs.filter((h) => h.id !== id));
     await deleteHabit(id);
   }

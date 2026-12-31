@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Download, DatabaseBackup, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
-import { daysBetween, formatDateCn, toDateStr, todayStr } from "@/lib/dates";
+import { daysBetween, formatDateCn, localDateOf, todayStr } from "@/lib/dates";
 import { offlineState, warmOffline, type OfflineState } from "@/lib/offline";
 import type { AppModule } from "../types";
 import {
@@ -31,14 +31,33 @@ function Card() {
 /**
  * ⚠️ 恢复的过程放在模块级，不能只放组件 state：选完文件窗口重新获得焦点 ⇒ App 触发同步 ⇒
  * 拉到新数据就用 key 重挂载整个页面，刚读进来的文件会当场消失。撤销用的旧数据同理。
+ *
+ * ⚠️ 「正在做什么」和报错也放在这里（2027-01-01）：比对跑到一半页面被重挂载时，
+ * 干活的是旧的那个组件实例，新实例要是自己记一份 busy，按钮就又能点了，比对结果和报错它也收不到。
+ * 所以新旧实例读同一份（`useSyncExternalStore`），改动一律走 `put`。
  */
 interface Kept {
   plan: Plan | null;
   picked: Set<string>;
   outcome: Outcome | null;
   undone: string;
+  /** 正在做的事（「正在比对…」）；空串＝闲着 */
+  busy: string;
+  err: string;
 }
-let kept: Kept = { plan: null, picked: new Set(), outcome: null, undone: "" };
+let kept: Kept = { plan: null, picked: new Set(), outcome: null, undone: "", busy: "", err: "" };
+const keptListeners = new Set<() => void>();
+function put(p: Partial<Kept>): void {
+  kept = { ...kept, ...p }; // 每次换一个新对象：useSyncExternalStore 靠引用变没变判断要不要重画
+  for (const fn of [...keptListeners]) fn();
+}
+function subscribeKept(fn: () => void): () => void {
+  keptListeners.add(fn);
+  return () => {
+    keptListeners.delete(fn);
+  };
+}
+const readKept = (): Kept => kept;
 
 const KINDS: { key: Kind; title: string; hint: string }[] = [
   { key: "missing", title: "现在没有的", hint: "备份里有，现在完全找不到" },
@@ -92,6 +111,7 @@ function Group({ rows, picked, onPick }: { rows: Diff[]; picked: Set<string>; on
 function SaveCard({ unsynced }: { unsynced: number | null }) {
   const [msg, setMsg] = useState("");
   const [last, setLast] = useState(lastBackup);
+  const [saving, setSaving] = useState(false);
   const days = last ? daysBetween(last, todayStr()) : null;
   return (
     <section className={CARD}>
@@ -105,16 +125,18 @@ function SaveCard({ unsynced }: { unsynced: number | null }) {
       )}
       <Button
         className="mt-3"
-        disabled={unsynced === null}
+        disabled={unsynced === null || saving}
         onClick={() => {
           setMsg("");
+          setSaving(true); // 读库 + 弹分享面板要一会儿，这期间再点会存出两份
           snapshot()
             .then(async (b) => {
               if (!(await saveFile(b))) return;
               setLast(lastBackup());
               setMsg(`存出去 ${liveCount(b)} 条记录。电脑上去「下载」文件夹里找。`);
             })
-            .catch((e: unknown) => setMsg(`没存成：${String(e)}`));
+            .catch((e: unknown) => setMsg(`没存成：${String(e)}`))
+            .finally(() => setSaving(false));
         }}
       >
         <Download className="size-4" /> {unsynced === null ? "正在和云端对齐…" : "存成文件"}
@@ -126,59 +148,53 @@ function SaveCard({ unsynced }: { unsynced: number | null }) {
 }
 
 function RestoreCard({ unsynced, onRecheck }: { unsynced: number | null; onRecheck: () => Promise<number> }) {
-  const [st, setSt] = useState<Kept>(kept);
-  const [busy, setBusy] = useState("");
-  const [err, setErr] = useState("");
+  const st = useSyncExternalStore(subscribeKept, readKept);
   const input = useRef<HTMLInputElement>(null);
-  const put = (p: Partial<Kept>) => {
-    kept = { ...kept, ...p };
-    setSt(kept);
-  };
-  const { plan, picked, outcome, undone } = st;
+  const { plan, picked, outcome, undone, busy, err } = st;
 
+  // ⚠️ 三个动作开头都看模块级的 `kept.busy`，不看这次渲染拿到的那份：
+  // 按钮的 disabled 要等重画才生效，而「已经有一个在跑」必须当场就拦得住。
   async function open(file: File) {
-    setErr("");
-    setBusy("正在比对…");
+    if (kept.busy) return;
+    put({ err: "", busy: "正在比对…" });
     try {
       const b = parseBackup(await file.text());
       if ((await onRecheck()) > 0) throw new Error("云端没连上，现在不能恢复：不知道别的设备上改过什么。等同步好了再试。");
       const next = await compare(b);
       put({ plan: next, picked: new Set(next.diffs.filter((d) => d.kind === "missing").map((d) => d.id)), outcome: null, undone: "" });
     } catch (e) {
-      put({ plan: null });
-      setErr(e instanceof Error ? e.message : String(e));
+      put({ plan: null, err: e instanceof Error ? e.message : String(e) });
     } finally {
-      setBusy("");
+      put({ busy: "" });
     }
   }
 
   async function apply() {
-    if (!plan) return;
+    if (!plan || kept.busy) return;
     const rows = plan.diffs.filter((d) => picked.has(d.id));
     const over = rows.filter((d) => d.kind === "changed").length;
     if (!window.confirm(`恢复 ${rows.length} 条？${over ? `其中 ${over} 条会盖掉现在的内容。` : ""}`)) return;
-    setErr("");
-    setBusy("正在恢复…");
+    put({ err: "", busy: "正在恢复…" });
     try {
       const r = await restore(rows);
       put({ plan: null, picked: new Set(), outcome: r });
     } catch (e) {
-      setErr(`恢复中断了：${String(e)}`);
+      put({ err: `恢复中断了：${String(e)}` });
     } finally {
-      setBusy("");
+      put({ busy: "" });
     }
   }
 
   async function undo() {
-    if (!outcome) return;
-    setBusy("正在撤销…");
+    if (!outcome || kept.busy) return;
+    put({ busy: "正在撤销…" });
     try {
       const r = await undoRestore(outcome.undo);
       put({ outcome: null, undone: `撤销了 ${r.done} 条。${r.skipped ? `有 ${r.skipped} 条在恢复之后又改过，没动。` : ""}` });
     } catch (e) {
-      setErr(`撤销中断了：${String(e)}`);
+      put({ err: `撤销中断了：${String(e)}` });
     } finally {
-      setBusy("");
+      put({ busy: "" });
     }
   }
 
@@ -205,7 +221,8 @@ function RestoreCard({ unsynced, onRecheck }: { unsynced: number | null; onReche
       {plan && (
         <div className="mt-4 space-y-4">
           <p className="text-sm">
-            这份存在 {formatDateCn(toDateStr(new Date(plan.at)))}，里面有 {plan.count} 条记录。
+            {/* 文件里的 at 缺了或者不是日期时，别显示「NaN月NaN日」 */}
+            {localDateOf(plan.at) ? `这份存在 ${formatDateCn(localDateOf(plan.at))}，` : "这份文件里没写是哪天存的，"}里面有 {plan.count} 条记录。
             {plan.diffs.length === 0 && "现在的内容都和它对得上，没有要恢复的。"}
           </p>
           {KINDS.map((k) => {

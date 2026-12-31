@@ -158,9 +158,23 @@ function NoteEditor({
 
   // 离开这一页（返回列表 / 切到别的备忘录 / 关页面）时把没存的那一下补上。
   // ⚠️ 用 ref 持最新的 flush，否则 cleanup 捕获的是首次渲染那个闭包。
+  // ⚠️ 光靠卸载不够（2027-01-01）：关标签页、iPad 上划回主屏、切到别的 app 时 React 不会卸载组件，
+  //    停手不到 0.6 秒的那几个字就丢了。所以 `pagehide` 和「页面变成看不见」各再存一次。
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  useEffect(() => () => flushRef.current(), []);
+  useEffect(() => {
+    const onPageHide = () => flushRef.current();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushRef.current();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flushRef.current();
+    };
+  }, []);
 
   return (
     <div className={cn(PAGE, "flex h-full flex-col")}>
@@ -270,7 +284,9 @@ function Page() {
         </div>
       );
     return (
+      // key：换一条备忘录时整个编辑器重挂载——待存的草稿、防抖定时器、「保存中」都是上一条的，不能带过来
       <NoteEditor
+        key={note.id}
         note={note}
         onSaved={handleSaved}
         onTogglePin={() => handleTogglePin(note)}

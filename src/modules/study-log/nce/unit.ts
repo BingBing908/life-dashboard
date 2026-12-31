@@ -99,6 +99,13 @@ export function nextUnit(list: NceUnit[]): NceUnit | null {
 /**
  * 存一次对答案的结果。⚠️ 先从库里重读 meta 再合并（同代码题的 saveWork）：
  * 后台同步拉到我改过的题目时刻意不刷新视图，拿页面上的旧 meta 去写会盖掉。
+ *
+ * ⚠️ `work` 也不是整块换成这一页的（2027-01-01）：别的设备上可能刚做过这一组，
+ * 这一页还拿着打开时的旧状态。合并规则——
+ *  · `ok`：两边取并集（对过的题不会因为这台设备没刷新就变回没对）；
+ *  · `miss`：逐题取较大的那个（错次只增不减）；
+ *  · `ans`／`mine`：以这一页为准；**只有**「库里已经对了、这一页还没对」的题跟库里走，
+ *    否则会出现「记成对了，存着的却是这一页的错答案」。
  */
 export async function saveUnit(
   id: string,
@@ -112,7 +119,20 @@ export async function saveUnit(
   );
   const m = metaOf(rows[0]?.meta ?? null);
   const today = todayStr();
-  const next: Record<string, unknown> = { ...m, work: { ...work, at: today } };
+  const old = workOf(m) ?? EMPTY;
+  const oldOk = Array.isArray(old.ok) ? old.ok : [];
+  const mineOk = new Set(work.ok);
+  const ans = { ...work.ans };
+  const mine = { ...work.mine };
+  for (const k of oldOk) {
+    if (mineOk.has(k)) continue;
+    if (typeof old.ans?.[k] === "string") ans[k] = old.ans[k];
+    if (typeof old.mine?.[k] === "string") mine[k] = old.mine[k];
+  }
+  const miss: Record<string, number> = { ...old.miss };
+  for (const [k, n] of Object.entries(work.miss)) miss[k] = Math.max(Number(miss[k]) || 0, n);
+  const merged: NceWork = { ans, ok: [...new Set([...oldOk, ...work.ok])], miss, mine, at: today };
+  const next: Record<string, unknown> = { ...m, work: merged };
   let entryDate = rows[0]?.entry_date ?? null;
   if (done && m.done !== true) {
     next.done = true;

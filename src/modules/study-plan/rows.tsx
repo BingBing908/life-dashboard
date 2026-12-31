@@ -117,6 +117,7 @@ export function ItemRow({
   onDelete,
   onSetDetail,
   noteGate = true,
+  noteReadOnly = false,
 }: {
   item: PlanItem;
   withCheck: boolean;
@@ -138,6 +139,12 @@ export function ItemRow({
    */
   onSetDetail?: (v: string) => void;
   noteGate?: boolean; // 补卡过去的天不门控笔记
+  /**
+   * 已经过去的天：笔记只读。`noteVal` 传**那一天**的笔记，有就显示成一行字，没有就什么都不显示。
+   * ⚠️ 笔记是按「条目 + 日期」存的。原来过去的天也给输入框，里面看到的、写进去的却都是**今天**的那条
+   * （2027-01-01 修）——在周一那格里写一句，实际记在了今天。
+   */
+  noteReadOnly?: boolean;
 }) {
   const done = state === "done";
   const decided = state !== "pending";
@@ -147,7 +154,8 @@ export function ItemRow({
     item.track === "ai" ||
     item.track === "reading";
   const canCheck = !noteGate || !needsNote || done || noteVal.trim().length > 0;
-  const showNote = withCheck && needsNote;
+  const showNote = withCheck && needsNote && !noteReadOnly;
+  const pastNote = noteReadOnly ? noteVal.trim() : "";
   const notePlaceholder =
     item.track === "reading"
       ? "看到哪本书的哪里？如：《她对此感到厌烦》第3章"
@@ -224,6 +232,7 @@ export function ItemRow({
           className="mt-2 h-8 w-full rounded-md border bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/40"
         />
       )}
+      {pastNote && <p className="mt-2 text-sm text-muted-foreground">{pastNote}</p>}
     </div>
   );
 }
@@ -247,6 +256,7 @@ export function ThreeRowCard({
   onEditTitle,
   onEditDetail,
   onEditSlot,
+  slotClearable = false,
 }: {
   title: string;
   timeSlot?: string | null;
@@ -267,6 +277,12 @@ export function ThreeRowCard({
   onEditTitle?: (v: string) => void;
   onEditDetail?: (v: string) => void;
   onEditSlot?: (v: string) => void;
+  /**
+   * 时段能不能清空。⚠️ 不是所有条目都能清：条目靠开始时间归域（`domainItems`），
+   * 带 `timeMin` 的域里的条目一清掉钟点就哪个域都收不到、从这一页消失。
+   * 由调用方算「清掉之后它还在不在这个域里」，在才传 true；不传＝删光了弹回原来的时段。
+   */
+  slotClearable?: boolean;
 }) {
   const done = state === "done";
   const skip = state === "skip";
@@ -295,6 +311,7 @@ export function ThreeRowCard({
           <EditableText
             value={timeSlot ?? ""}
             onSave={onEditSlot}
+            allowEmpty={slotClearable}
             placeholder="＋时间"
             className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground"
             inputClassName="w-28 text-xs"
@@ -354,6 +371,7 @@ export function ThreeRowCard({
           <EditableText
             value={url ?? ""}
             onSave={onSetUrl}
+            allowEmpty
             placeholder="＋ 加个链接（可选）"
             className="min-w-0 flex-1 truncate text-primary/80"
             inputClassName="w-full text-xs"

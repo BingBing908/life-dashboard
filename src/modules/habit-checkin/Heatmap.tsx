@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDateCn, monthDatesOf, shiftMonth, todayStr } from "@/lib/dates";
-import { dayNum, listCheckinsByDay } from "./data";
+import { dayNumOf } from "../study-plan/data";
+import { listCheckinsByDay } from "./data";
 
 /**
  * 打卡月历热力图（2026-12-24）：一个月一张小月历，**格子越深＝那天打的项越多**，
@@ -52,7 +53,7 @@ export function HabitHeatmap({ refreshKey }: { refreshKey: number }) {
   const level = (n: number) => (n <= 0 ? 0 : Math.max(1, Math.ceil((n / max) * 4)));
 
   const dates = monthDatesOf(ym);
-  const lead = dayNum(dates[0]) - 1; // 1 号前面空几格（周一起头）
+  const lead = dayNumOf(dates[0]) - 1; // 1 号前面空几格（周一起头）
   const activeDays = dates.filter((d) => (byDay.get(d)?.length ?? 0) > 0).length;
   const pickedNames = picked && picked.slice(0, 7) === ym ? (byDay.get(picked) ?? []) : null;
 

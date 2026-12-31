@@ -78,14 +78,15 @@ export async function deleteNote(id: string): Promise<void> {
 }
 
 /** 标题＝第一行非空文本（iPad 备忘录的做法）。空备忘录给个占位名，列表里才不是一片空白 */
-export function noteTitle(body: string): string {
-  const first = body.split("\n").map((s) => s.trim()).find(Boolean) ?? "";
+export function noteTitle(body: string | null | undefined): string {
+  // body 可能是 null（云端那一行被别处写坏了）：当成空备忘录，别让整个列表崩掉
+  const first = (body ?? "").split("\n").map((s) => s.trim()).find(Boolean) ?? "";
   return first.slice(0, 40) || "新备忘录";
 }
 
 /** 预览＝第一行之后的内容压成一行（标题已经显示过第一行了，别重复） */
-export function notePreview(body: string): string {
-  const rest = body.split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
+export function notePreview(body: string | null | undefined): string {
+  const rest = (body ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
   return rest.join("  ").slice(0, 120);
 }
 

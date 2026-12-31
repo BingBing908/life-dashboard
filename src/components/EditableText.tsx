@@ -8,11 +8,14 @@ interface Props {
   inputClassName?: string;
   /** 占位（值为空时显示） */
   placeholder?: string;
+  /** 允许清空：删光了就把空串交给 onSave（调用方负责把它存成 NULL）。
+   *  默认不开——标题这类不能为空的字段，删光了应该弹回原文。 */
+  allowEmpty?: boolean;
 }
 
 /**
  * 点击文字即可就地编辑：点一下变输入框，回车或失焦保存，Esc 取消。
- * 保存空字符串会被忽略（还原原值）。
+ * 保存空字符串会被忽略（还原原值）；可选的字段（补充要点、链接）传 `allowEmpty` 才清得掉。
  */
 export function EditableText({
   value,
@@ -20,6 +23,7 @@ export function EditableText({
   className,
   inputClassName,
   placeholder,
+  allowEmpty = false,
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -34,7 +38,7 @@ export function EditableText({
 
   function commit() {
     const next = draft.trim();
-    if (next && next !== value) onSave(next);
+    if ((next || allowEmpty) && next !== value) onSave(next);
     setEditing(false);
   }
 

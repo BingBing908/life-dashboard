@@ -101,9 +101,20 @@ function StagePicker({ value, onPick }: { value: Stage; onPick: (s: Stage) => vo
 }
 
 function StoryPage({ p, onBack }: { p: Project; onBack: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
   const text = storyText(p);
   const miss = missingParts(p);
+  const copy = () => {
+    // 没有剪贴板权限、或者页面不是 https 时 `navigator.clipboard` 本身就不存在，那种是当场抛、不走 .catch
+    try {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => setCopied("ok"))
+        .catch(() => setCopied("fail"));
+    } catch {
+      setCopied("fail");
+    }
+  };
   return (
     <div className={PAGE}>
       <Button variant="ghost" size="sm" onClick={onBack}>
@@ -113,18 +124,10 @@ function StoryPage({ p, onBack }: { p: Project; onBack: () => void }) {
       <div className={cn(CARD, "mt-3")}>
         <p className={cn("whitespace-pre-wrap", READ_BODY)}>{text}</p>
       </div>
-      <Button
-        size="lg"
-        className="mt-3"
-        onClick={() => {
-          navigator.clipboard
-            .writeText(text)
-            .then(() => setCopied(true))
-            .catch(() => setCopied(false));
-        }}
-      >
-        <Copy className="size-4" /> {copied ? "已复制" : "复制全文"}
+      <Button size="lg" className="mt-3" onClick={copy}>
+        <Copy className="size-4" /> {copied === "ok" ? "已复制" : "复制全文"}
       </Button>
+      {copied === "fail" && <p className="mt-2 text-sm text-destructive">没复制上。在上面那段文字上长按或拖选，手动复制。</p>}
     </div>
   );
 }
@@ -141,12 +144,15 @@ function ProjectPage({
   p: Project;
   onBack: () => void;
   onStory: () => void;
-  onEdit: (fn: (m: ProjectMeta) => Partial<ProjectMeta>) => void;
+  /** 返回的 Promise 在这次改动落库之后才结束（「写一段」要靠它知道什么时候能再点） */
+  onEdit: (fn: (m: ProjectMeta) => Partial<ProjectMeta>) => Promise<unknown>;
   onStage: (s: Stage) => void;
   onTitle: (t: string) => void;
   onDelete: () => void;
 }) {
   const m = p.m;
+  // 「写一段」落库要一小会儿，这期间按钮先停用：连点两下会多出好几条空日志
+  const [adding, setAdding] = useState(false);
   const field = (key: "problem" | "how" | "before" | "after" | "mine") => (v: string) => onEdit(() => ({ [key]: v }));
   const logs = [...m.logs].sort((a, b) => b.on.localeCompare(a.on));
   return (
@@ -201,7 +207,14 @@ function ProjectPage({
           <section className={CARD}>
             <h2 className={cn("mb-1", CARD_TITLE)}>每周一段</h2>
             <p className="mb-3 text-sm text-muted-foreground">这周做了哪个决定、为什么、卡在哪。三五句就行。</p>
-            <Button variant="outline" onClick={() => onEdit((cur) => ({ logs: [{ id: uuid(), on: todayStr(), text: "" }, ...cur.logs] }))}>
+            <Button
+              variant="outline"
+              disabled={adding}
+              onClick={() => {
+                setAdding(true);
+                void onEdit((cur) => ({ logs: [{ id: uuid(), on: todayStr(), text: "" }, ...cur.logs] })).finally(() => setAdding(false));
+              }}
+            >
               <Plus className="size-4" /> 写一段
             </Button>
             <ul className="mt-3 space-y-3">
@@ -304,7 +317,7 @@ function Page() {
         p={p}
         onBack={() => nav([])}
         onStory={() => nav([p.id, "story"])}
-        onEdit={(fn) => void editProject(p.id, fn).then((m) => patch(p.id, { m }))}
+        onEdit={(fn) => editProject(p.id, fn).then((m) => patch(p.id, { m }))}
         onStage={(stage) => {
           patch(p.id, { stage });
           void setStage(p.id, stage);

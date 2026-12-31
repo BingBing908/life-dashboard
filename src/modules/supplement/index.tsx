@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_BTN, CARD_TITLE, SUBCARD, TWO_COL } from "@/lib/ui";
 import { addDays, toDateStr, todayStr } from "@/lib/dates";
+import { useSubPath } from "@/lib/hashRoute";
 import { type AppModule } from "../types";
 import { dayNumOf, getPeriodOn } from "../study-plan/data";
 import {
@@ -33,6 +34,7 @@ import {
   BMR,
   DAY_NAMES,
   DRINK_COLOR,
+  drinkColor,
   MEALS,
   PERIOD_MEAL_TIPS,
   SCHEDULE,
@@ -66,6 +68,9 @@ function Page() {
   const [drinks, setDrinks] = useState<Drink[]>([]);
   const [snacks, setSnacks] = useState<Snack[]>([]);
   const [calTarget, setCalTargetState] = useState(1400);
+  // 目标框的草稿：打字时只改这里，失焦或回车才写库（原来每敲一个键就写一次，打「1500」要落库四次，
+  // 中间那几个「1」「15」「150」还会同步出去）。null＝没在改，框里显示库里的值
+  const [calDraft, setCalDraft] = useState<string | null>(null);
   // 体重两格：前晚睡前（昨天的 pm）+ 今晨空腹（今天的 am），走同一个体重库
   const yesterday = addDays(today, -1);
   const [wLastPm, setWLastPm] = useState("");
@@ -85,8 +90,10 @@ function Page() {
   const [dSugar, setDSugar] = useState("五分糖");
   const [dCal, setDCal] = useState("");
   const [drinkDate, setDrinkDate] = useState(today); // 记到哪天（点日历改，默认今天）
-  /** 饮品 / 零食 两档切换（2026-10-28 合卡后加）——日期 `drinkDate` 是两档共用的，别拆 */
-  const [treatTab, setTreatTab] = useState<"drink" | "snack">("drink");
+  /** 饮品 / 零食 两档切换（2026-10-28 合卡后加）——日期 `drinkDate` 是两档共用的，别拆。
+   *  哪一档在 URL 里：`#/supplement`＝饮品（默认值不占段）、`#/supplement/snack`＝零食，刷新不会跳回饮品 */
+  const [sub, nav] = useSubPath("supplement");
+  const treatTab: "drink" | "snack" = sub[0] === "snack" ? "snack" : "drink";
 
   // 今天已服用的补剂（元素形如 "morning|维D"，存 app_settings、零改库）
   const [suppTaken, setSuppTaken] = useState<Set<string>>(new Set());
@@ -167,11 +174,13 @@ function Page() {
   }
 
   /** 点了「确认提交」才写库（不再 onBlur 自动存，见 MealRow 的注释）。
-   *  先更新父级 saved，MealRow 的 dirty 随即变 false、按钮回到「已保存」。 */
+   *  ⚠️ **先写库、写成功了才更新父级 saved**（MealRow 的 dirty 这时才变 false、按钮回到「已保存」）。
+   *  原来是反过来：先把界面改成已保存再写，写失败也没人接 ⇒ 没存上的那一餐照样显示「已保存 ✓」。
+   *  写失败就让它抛出去，MealRow 接住后在按钮上显示「没存上，再点一次」；saved 没动，所以不用回滚。 */
   async function submitMeal(k: MealKey, content: string, calories: string) {
     const c = content.trim();
-    setMeals((s) => ({ ...s, [k]: { content: c, calories } }));
     await setMeal(today, k, c, calories ? Number(calories) : null);
+    setMeals((s) => ({ ...s, [k]: { content: c, calories } }));
   }
 
   const shownDrinks = drinks.filter((d) => d.date === drinkDate);
@@ -183,7 +192,12 @@ function Page() {
   const todaySupp = SCHEDULE[todayNum];
   const suppTotal =
     todaySupp.morning.length + todaySupp.noon.length + todaySupp.evening.length;
-  const suppDone = suppTaken.size;
+  // 只数**今天排班里有的**。库里那天的打卡可能多出几条（排班改过、别的设备上点的是旧排班里的），
+  // 直接拿 suppTaken.size 会数出「6/5」
+  const suppDone = (["morning", "noon", "evening"] as const).reduce(
+    (n, slot) => n + todaySupp[slot].filter((name) => suppTaken.has(`${slot}|${name}`)).length,
+    0,
+  );
 
   /** 点一下切换「已服用」。先改本地 state 再落库——等库回来再更新会有明显延迟感 */
   function toggleSupp(slot: SuppSlot, name: string) {
@@ -196,13 +210,19 @@ function Page() {
     setSuppTakenDb(today, slot, name, took);
   }
 
-  function changeTarget(v: string) {
-    const n = Math.round(Number(v));
+  /** 目标框失焦／回车：草稿落库。空的、不是正数的、和原来一样的都不写，框里回到库里的值 */
+  function commitTarget() {
+    if (calDraft === null) return;
+    const n = Math.round(Number(calDraft));
+    setCalDraft(null);
+    if (!(n > 0) || n === calTarget) return;
     setCalTargetState(n);
-    if (n > 0) setCalTarget(n);
+    void setCalTarget(n);
   }
 
-  // 卡路里预算：晚餐可吃 = 目标 − 早 − 午 − 今天的饮品/零食（实时）
+  // 卡路里预算：目标 − 今天已吃的全部（早 + 午 + 晚 + 饮品/零食，实时）。
+  // 晚餐还没记热量时，这个数就是「晚餐还能吃」；晚餐记了之后它是「今天还剩」，标签跟着换——
+  // 原来记完晚餐仍按「目标 − 早 − 午」算，明明已经吃超了还亮着绿色的「还能吃 N」。
   // ⚠️ 饮品和零食**必须**算进来：`dayCalories()`（今日总览、小表格用）一直是按
   // 三餐+treat_log 汇总的，这里以前只加三餐，导致记了奶茶后两处数字对不上（2026-07-28 修）。
   const num = (s: string) => Number(s) || 0;
@@ -213,7 +233,8 @@ function Page() {
     drinks.filter((d) => d.date === today).reduce((s, d) => s + (d.calories ?? 0), 0) +
     snacks.filter((s) => s.date === today).reduce((sum, s) => sum + (s.calories ?? 0), 0);
   const eaten = bf + lu + dn + treatCal;
-  const dinnerAllow = calTarget - bf - lu - treatCal;
+  const dinnerLogged = dn > 0;
+  const dinnerAllow = calTarget - eaten;
   const scaleMax = Math.max(calTarget, BMR, eaten, 1) * 1.08;
   const pctOf = (v: number) => `${Math.min(100, (v / scaleMax) * 100)}%`;
   const belowBmr = calTarget > 0 && calTarget < BMR;
@@ -226,14 +247,19 @@ function Page() {
           目标
           <input
             type="number"
-            value={calTarget || ""}
-            onChange={(e) => changeTarget(e.target.value)}
+            value={calDraft ?? (calTarget || "")}
+            onChange={(e) => setCalDraft(e.target.value)}
+            onBlur={commitTarget}
+            onKeyDown={(e) => {
+              // 回车＝失焦，落库走同一条路（commitTarget）
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
             className="h-8 w-20 rounded-md border bg-transparent px-2 text-sm"
           />
           kcal
         </label>
         <span className="ml-auto text-sm">
-          晚餐还能吃{" "}
+          {dinnerLogged ? (dinnerAllow < 0 ? "今天已经" : "今天还剩") : "晚餐还能吃"}{" "}
           <b className={cn("font-medium", dinnerAllow < 0 ? "text-red-600" : "text-emerald-600")}>
             {dinnerAllow < 0 ? `超 ${-dinnerAllow}` : dinnerAllow}
           </b>{" "}
@@ -463,7 +489,7 @@ function Page() {
               {([["drink", "🧋 饮品"], ["snack", "🥜 零食"]] as const).map(([k, label]) => (
                 <button
                   key={k}
-                  onClick={() => setTreatTab(k)}
+                  onClick={() => nav(k === "snack" ? ["snack"] : [])}
                   className={cn(
                     "rounded-full px-3 py-1 text-sm transition-colors",
                     treatTab === k ? "bg-primary text-primary-foreground" : "border text-muted-foreground hover:bg-accent",
@@ -515,7 +541,7 @@ function Page() {
                       {shownDrinks.map((d) => (
                         <TreatRow
                           key={d.id}
-                          dot={DRINK_COLOR[d.subtype].dot}
+                          dot={drinkColor(d.subtype).dot}
                           text={[d.brand, d.name].filter(Boolean).join(" ") + (d.sugar ? ` · ${d.sugar}` : "")}
                           calories={d.calories}
                           onDelete={async () => {

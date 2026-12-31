@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { LayoutDashboard, MoreHorizontal, X } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { modules, getModule } from "@/modules/registry";
 import { cn } from "@/lib/utils";
 import { getPersistError } from "@/lib/db";
@@ -46,6 +47,23 @@ function bootTimeoutMs(): number {
   return firstEver && online ? 20_000 : 4_000;
 }
 
+/** 这些 input 不是用来打字的，聚焦着也不算「正在写」 */
+const NON_TEXT_INPUT = ["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"];
+
+/**
+ * 她是不是正停在某个能打字的框里。
+ * ⚠️ 窗口切走再切回来，`document.activeElement` 还是原来那个框——所以「回到前台」不等于「没在写」。
+ */
+function isTyping(): boolean {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  // 空的框里没有可丢的字（加完一条待办，焦点还留在那个已经清空的输入框里）——不算在写，
+  // 否则只要她不点别处，页面就一直不刷新
+  if (el instanceof HTMLTextAreaElement) return el.value !== "";
+  return el instanceof HTMLInputElement && !NON_TEXT_INPUT.includes(el.type) && el.value !== "";
+}
+
 export default function App() {
   const [view, setViewState] = useState(parseHash);
   const [booting, setBooting] = useState(true); // 首次同步完成前不渲染模块，避免空库重复播种
@@ -63,6 +81,11 @@ export default function App() {
   const [diag, setDiag] = useState<{ table: string; local: number; syncedNow: boolean; error: string | null }[]>([]);
   // 窄屏（手机 / iPad 竖屏）的抽屉导航开关；≥lg 用常驻侧栏，这个 state 不起作用
   const [navOpen, setNavOpen] = useState(false);
+  /**
+   * 「欠一次刷新」：同步已经把新数据拉进本地库，但页面还没重读（见下面 tick / bump 的注释）。
+   * 用 ref 不用 state：它只是给下一次回前台看的记号，本身不该引起重渲染。
+   */
+  const oweRefresh = useRef(false);
 
   // 监听前进/后退与手动改 hash
   useEffect(() => {
@@ -71,11 +94,35 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // 换了模块：新页面挂载时本来就会从库里重读一遍，欠的那次刷新不用再补
+  useEffect(() => {
+    oweRefresh.current = false;
+  }, [view]);
+
   // 云端同步：首次进入先同步再渲染（带超时兜底，离线也能进）；之后聚焦/定时增量同步
   useEffect(() => {
     let alive = true;
+    /**
+     * 刷新视图（重挂 <main>）。`changed`＝刚跑完的这一轮同步有没有拉到东西。
+     *
+     * ⚠️ **不只看这一轮**（2027-01-01）：30 秒定时那一轮常常已经把改动拉进本地库了，
+     * 等她回前台时这一轮自然「没有变化」——原来就因此不刷新，页面一直拿着旧数据，
+     * 之后在旧画面上的任何一次保存都会把别的设备（或 Claude）刚写的东西整块盖回去。
+     * 所以后台拉到变化先记一笔 `oweRefresh`，到这里一起还。
+     *
+     * ⚠️ **她正停在输入框里就先不刷**（同一天加）：重挂会清掉所有没提交的字
+     * （默写打到一半、三餐没点提交的那几格）。电脑上切回窗口时焦点还在原来那个框里，
+     * 「回到前台」并不等于「没在写」。这次不刷、记号留着，等下一次回前台且没在写的时候再补。
+     */
     const bump = (changed: boolean) => {
-      if (alive && changed) setSyncTick((t) => t + 1);
+      if (changed) oweRefresh.current = true;
+      if (!alive || !oweRefresh.current || isTyping()) return;
+      oweRefresh.current = false;
+      setSyncTick((t) => t + 1);
+    };
+    /** 后台那几轮同步用：拉到了变化只记账，不动页面 */
+    const noteChanged = (changed: boolean) => {
+      if (changed) oweRefresh.current = true;
     };
     // 诊断要发探测请求、是异步的：只认最后发起的那一次，免得慢的旧结论盖掉新的
     let assessSeq = 0;
@@ -109,8 +156,14 @@ export default function App() {
     /**
      * **定时后台同步：只推拉数据、不 bump**（原规矩，保留）。
      * 页面开着的时候重挂载会打断正在进行的操作（默写打到一半）、把人弹回板块首页。
+     * ⚠️ 但拉到了变化要**记下来**（`noteChanged`），留给下一次回前台去刷——
+     * 原来这里把 `runSync()` 的返回值直接丢了，于是「本地库是新的、页面是旧的」。
      */
-    const tick = () => runSync().then(readFails);
+    const tick = () =>
+      runSync().then((changed) => {
+        noteChanged(changed);
+        readFails();
+      });
 
     /**
      * ⚠️⚠️ **回到前台时必须 bump**（2026-10-28 加，修她报的「iPad 上点的进度手机上看不到」）。
@@ -119,7 +172,10 @@ export default function App() {
      * 重挂载纯属打扰。但手机/iPad 装成 app 之后，**打开 app ＝ 恢复那个还活着的页面，不是重新加载**
      * ⇒ 同步确实把别的设备的改动拉进了本地 SQLite，**React 却还拿着旧的内存数据** ⇒
      * 她在 iPad 上点完、回手机一看还是老样子，看起来就像「没同步」。
-     * **回到前台这一刻她必然不在打字**，所以这里 bump 是安全的——原规矩想保护的场景不存在。
+     * 当时的判断是「回到前台这一刻她必然不在打字」。**这句话在电脑上不成立**（2027-01-01 修正）：
+     * 窗口切走再切回来，焦点还在原来那个输入框里，重挂会把没提交的字清掉。
+     * 所以现在由 `bump` 自己看一眼：正停在输入框里就不刷、欠着，下次回前台再补。
+     * 另外后台那几轮拉到的变化也在这里一起还（`oweRefresh`），不只看这一轮。
      *
      * ⚠️ 判据用 `visibilitychange`，不能只靠 `focus`：手机上切 app / 锁屏解锁
      * 未必触发 window 的 focus，而 visibilitychange 是移动端唯一可靠的那个。
@@ -132,8 +188,9 @@ export default function App() {
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") onResume();
-      // 切走的那一刻再推一次：手机会冻结/回收后台页面，不趁现在推就得等下次打开
-      else void runSync();
+      // 切走的那一刻再推一次：手机会冻结/回收后台页面，不趁现在推就得等下次打开。
+      // 这一轮顺带拉到的变化同样要记账，否则回来时那一轮「没有变化」，页面还是旧的
+      else void runSync().then(noteChanged);
     };
 
     // 网回来了马上同步一轮（不 bump，她可能正在打字）；网断了马上让横幅说出来
@@ -210,7 +267,8 @@ export default function App() {
         </div>
       )}
 
-      {/* 主区域（syncTick 变化＝拉到云端新数据，用 key 强制重新加载视图） */}
+      {/* 主区域（syncTick 变化＝拉到云端新数据，用 key 强制重新加载视图）。
+          ⚠️ 重挂会清掉页面里所有没提交的输入，所以 syncTick 只在 bump 里加、而且她正在打字时不加。 */}
       <main
         key={syncTick}
         className="min-w-0 flex-1 overflow-y-auto pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0"
@@ -273,7 +331,11 @@ export default function App() {
             {verdict.level === "warn" && <p className="mt-0.5 break-all text-xs opacity-70">原始报错：{verdict.raw}</p>}
           </div>
         )}
-        {active ? <active.Page /> : <DashboardShell onOpenModule={setView} />}
+        {/* 出错兜底只包「当前这一页」：侧栏、底部标签栏、上面几条横幅都在外面，页面坏了照样能换页。
+            key 跟着「哪个模块 + 数据版本」变 ⇒ 换页面或拉到新数据后自动重试，不用她手动刷新。 */}
+        <ErrorBoundary key={`${view}:${syncTick}`}>
+          {active ? <active.Page /> : <DashboardShell onOpenModule={setView} />}
+        </ErrorBoundary>
       </main>
 
       {/* 窄屏底部标签栏（≥lg 隐藏，那边有常驻侧栏）。

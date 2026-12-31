@@ -135,6 +135,9 @@ function Page() {
   }
 
   async function handleDelete(id: string) {
+    // 同 TableDetail 的删列：触屏上磁贴右上角的垃圾桶是常驻的，蹭一下整张表就没了，所以确认一次
+    const name = tables.find((t) => t.id === id)?.name;
+    if (!window.confirm(`删除表格「${name ?? "这张表"}」？这张表和里面填的所有内容都会没掉。`)) return;
     setTables((ts) => ts.filter((t) => t.id !== id));
     if (id === activeId) nav([]);
     await deleteTable(id);
@@ -158,6 +161,8 @@ function Page() {
     }
     return (
       <TableDetail
+        // key：从一张表直接换到另一张（改地址、后退）时整个重挂载，上一张的行和自动格不会带过来
+        key={active.id}
         table={active}
         onBack={() => nav([])}
         onColumnsChange={(cols) => handleColumnsChange(active.id, cols)}

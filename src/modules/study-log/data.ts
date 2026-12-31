@@ -40,6 +40,22 @@ export async function listEntries(board: Board): Promise<Entry[]> {
   );
 }
 
+/**
+ * 库里**现在**的这一条（没有或已删返回 null）。
+ * 写回之前用它重读：后台同步拉到新数据时刻意不刷新视图，页面 state 里那份可能已经旧了，
+ * 拿旧的 meta 整份写回会把别的设备、或 Claude 刚写进来的批改和复习记录盖掉。
+ */
+export async function getEntry(id: string): Promise<Entry | null> {
+  const db = await getDb();
+  const rows = await db.select<Entry[]>(
+    `SELECT id, board, kind, entry_date, title, body, meta, status, sort_order, created_at
+       FROM study_entries
+      WHERE id = $1 AND deleted_at IS NULL`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
 export async function createEntry(e: {
   board: Board;
   kind?: string | null;

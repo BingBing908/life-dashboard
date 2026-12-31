@@ -61,14 +61,38 @@ const EMPTY: ProjectMeta = {
   decisions: [], logs: [], canExplain: false, canChange: false, touchedOn: "",
 };
 
+/** meta 里该是字符串的字段：不是字符串（null、数字、缺了）一律当空串 */
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/**
+ * ⚠️ 读 meta 只走这里，而且**每个字段都在这里摆正**（2027-01-01）：云端谁都能写，
+ * 某个字段被写成 null 之后，下面那些 `.trim()`（missingParts／storyText／latestLog）会直接崩掉整页。
+ * `...m` 留着是为了不认识的 key 原样带回去，别在 editProject 存回时弄丢。
+ */
 function parse(raw: string | null): ProjectMeta {
   try {
-    const m = raw ? (JSON.parse(raw) as Partial<ProjectMeta>) : {};
+    const m: Partial<ProjectMeta> | null = raw ? (JSON.parse(raw) as Partial<ProjectMeta> | null) : {};
+    if (!m || typeof m !== "object" || Array.isArray(m)) return { ...EMPTY };
+    const decisions = (Array.isArray(m.decisions) ? m.decisions : []) as (Partial<Decision> | null)[];
+    const logs = (Array.isArray(m.logs) ? m.logs : []) as (Partial<LogItem> | null)[];
     return {
       ...EMPTY,
       ...m,
-      decisions: Array.isArray(m.decisions) ? m.decisions : [],
-      logs: Array.isArray(m.logs) ? m.logs : [],
+      problem: str(m.problem),
+      before: str(m.before),
+      after: str(m.after),
+      how: str(m.how),
+      mine: str(m.mine),
+      touchedOn: str(m.touchedOn),
+      canExplain: !!m.canExplain,
+      canChange: !!m.canChange,
+      // id 缺了就按位置补一个：它是列表的 key，也是「改的是哪一条」的依据，不能是空的
+      decisions: decisions
+        .filter((d): d is Partial<Decision> => !!d && typeof d === "object")
+        .map((d, i) => ({ ...d, id: str(d.id) || `d${i}`, what: str(d.what), why: str(d.why), cost: str(d.cost) })),
+      logs: logs
+        .filter((l): l is Partial<LogItem> => !!l && typeof l === "object")
+        .map((l, i) => ({ ...l, id: str(l.id) || `l${i}`, on: str(l.on), text: str(l.text) })),
     };
   } catch {
     return { ...EMPTY };

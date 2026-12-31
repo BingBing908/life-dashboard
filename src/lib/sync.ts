@@ -148,6 +148,16 @@ export function getSyncFailures(): { table: string; message: string }[] {
 let syncing = false;
 
 /**
+ * 上一次调 `runSync` 是不是**没跑就返回了**（断网，或者已经有一轮在跑）。
+ * `runSync` 这两种情况都返回 false，和「跑完了、没有变化」长得一样；
+ * 备份页恢复前必须分得清（没同步上就不许恢复），所以单独留一个标志给它读。
+ */
+let lastSkipped = false;
+export function lastRunSkipped(): boolean {
+  return lastSkipped;
+}
+
+/**
  * 跑一轮全量双向同步。返回本地是否有变化（有则调用方应刷新视图）。
  * 失败（离线等）返回 false，不抛错——保证离线时应用照常用本地数据。
  */
@@ -158,9 +168,16 @@ export async function runSync(): Promise<boolean> {
   // 明确断网时不试（2026-12-30）：请求发不出去时 supabase-js 会退避重试，一轮要好几分钟，
   // 这期间 `syncing` 一直占着——网回来了也排不上。断网直接返回，`online` 事件来了再跑（App.tsx）。
   // onLine 只有 false 可信（true 不代表真能上网），所以只拿它拦这一种情况。
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
-  if (syncing) return false;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    lastSkipped = true;
+    return false;
+  }
+  if (syncing) {
+    lastSkipped = true;
+    return false;
+  }
   syncing = true;
+  lastSkipped = false;
   try {
     const db = await getDb();
     let changed = false;

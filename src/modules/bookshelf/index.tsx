@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Film, Library, Star, Trash2 } from "lucide-react";
 import { QuickAdd } from "@/components/QuickAdd";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
+import { getDb } from "@/lib/db";
 import { todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import type { AppModule } from "../types";
@@ -74,6 +75,41 @@ function AddTitleForm({ placeholder, cta, onAdd }: { placeholder: string; cta: s
   );
 }
 
+/**
+ * 失焦才存的多行框（读后感／观后感）。
+ *
+ * ⚠️ **内容没变就不写库**：原来是一失焦就写，点进去看一眼再点别处也算一次写入——
+ * 写的是这台设备上的旧内容，时间戳却是新的，同步「最后写入胜出」会拿它盖掉别的设备刚写的。
+ * `last` 记的是「上一次存进去的值」（挂载时＝库里的值），失焦时和它一样就什么都不做。
+ * 非受控 + 只取一次初值，刻意不跟 props 同步（同步过来的内容不该冲掉她正在打的字）。
+ */
+function BlurSaveText({
+  initial,
+  onSave,
+  placeholder,
+  className,
+}: {
+  initial: string;
+  onSave: (v: string) => void;
+  placeholder: string;
+  className: string;
+}) {
+  const last = useRef(initial);
+  return (
+    <textarea
+      defaultValue={initial}
+      onBlur={(e) => {
+        const v = e.target.value;
+        if (v === last.current) return;
+        last.current = v;
+        onSave(v);
+      }}
+      placeholder={placeholder}
+      className={className}
+    />
+  );
+}
+
 /** 书籍板块：书架 + 点进本子 */
 function BookBoard({
   cfg,
@@ -100,6 +136,7 @@ function BookBoard({
 }) {
   const book = openId ? books.find((b) => b.id === openId) : null;
   if (book) {
+    // 删完回书架由 Page 的 del 统一做一次（原来这里的 onDelete 还会再调一遍 onOpenBook(null)，地址被改两次）
     return (
       <BookNotebook
         cfg={cfg}
@@ -107,7 +144,7 @@ function BookBoard({
         notes={notesByBook.get(book.id) ?? []}
         onBack={() => onOpenBook(null)}
         onPatch={onPatch}
-        onDelete={(id) => { onDelete(id); onOpenBook(null); }}
+        onDelete={onDelete}
         onAddNote={onAddNote}
         onDeleteNote={onDeleteNote}
       />
@@ -216,7 +253,14 @@ function BookNotebook({
             <div key={n.id} className="group flex items-start gap-2 rounded-lg border bg-background px-3 py-2">
               <span className="shrink-0 text-xs text-muted-foreground">{n.entry_date}</span>
               <span className="min-w-0 flex-1 whitespace-pre-wrap text-sm">{n.body}</span>
-              <button className="invisible text-muted-foreground hover:text-destructive group-hover:visible" onClick={() => onDeleteNote(n.id)}>
+              <button
+                className="invisible text-muted-foreground hover:text-destructive group-hover:visible"
+                onClick={() => {
+                  // 触屏上垃圾桶常驻，手指蹭一下就没了，所以先问一句
+                  if (!window.confirm(`删除 ${n.entry_date ?? ""} 这条随笔？内容会一起没掉。`)) return;
+                  onDeleteNote(n.id);
+                }}
+              >
                 <Trash2 className="size-4" />
               </button>
             </div>
@@ -227,16 +271,27 @@ function BookNotebook({
       {/* 读后感 */}
       <div className="mt-5">
         <p className="mb-2 text-sm font-medium">读后感{done ? "（读完必写）" : ""}</p>
-        <textarea
-          defaultValue={book.body ?? ""}
-          onBlur={(e) => onPatch(book.id, { __body: e.target.value })}
+        {/* key＝书 id：直接改地址从一本书跳到另一本时重新取初值，别把上一本的读后感写进这一本 */}
+        <BlurSaveText
+          key={book.id}
+          initial={book.body ?? ""}
+          onSave={(v) => onPatch(book.id, { __body: v })}
           placeholder="读完写一篇；读的过程中也能随时写"
           className="min-h-28 w-full resize-y rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40"
         />
       </div>
 
       <div className="mt-4">
-        <button onClick={() => onDelete(book.id)} className="text-xs text-muted-foreground hover:text-destructive">删除这本书</button>
+        <button
+          onClick={() => {
+            const extra = notes.length > 0 ? `读后感和 ${notes.length} 条随笔` : "读后感";
+            if (!window.confirm(`删除「${book.title ?? "这本书"}」？${extra}会一起没掉。`)) return;
+            onDelete(book.id);
+          }}
+          className="text-xs text-muted-foreground hover:text-destructive"
+        >
+          删除这本书
+        </button>
       </div>
     </div>
   );
@@ -286,14 +341,20 @@ function MovieCard({ cfg, movie, onPatch, onDelete }: { cfg: BoardCfg; movie: En
         <div className="flex items-center gap-2">
           <span className="text-[15px] font-medium">{movie.title}</span>
           <span className="text-xs text-muted-foreground">{movie.entry_date}</span>
-          <button className="invisible ml-auto text-muted-foreground hover:text-destructive group-hover:visible" onClick={() => onDelete(movie.id)}>
+          <button
+            className="invisible ml-auto text-muted-foreground hover:text-destructive group-hover:visible"
+            onClick={() => {
+              if (!window.confirm(`删除「${movie.title ?? "这部电影"}」？观后感和评分会一起没掉。`)) return;
+              onDelete(movie.id);
+            }}
+          >
             <Trash2 className="size-4" />
           </button>
         </div>
         <div className="mt-1"><Stars value={rating} onChange={(v) => onPatch(movie.id, { rating: v })} accent={cfg.c.accent} /></div>
-        <textarea
-          defaultValue={movie.body ?? ""}
-          onBlur={(e) => onPatch(movie.id, { __body: e.target.value })}
+        <BlurSaveText
+          initial={movie.body ?? ""}
+          onSave={(v) => onPatch(movie.id, { __body: v })}
           placeholder="观后感"
           className="mt-1.5 min-h-16 w-full resize-y rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40"
         />
@@ -303,15 +364,72 @@ function MovieCard({ cfg, movie, onPatch, onDelete }: { cfg: BoardCfg; movie: En
 }
 
 
-/** withMeta：把 patch 并进现有 meta（从 study-log 搬来的同一套逻辑） */
-function withMeta(e: Entry, patch: Record<string, unknown>): string {
+/** withMeta：把 patch 并进一份 meta（JSON 字符串）里，返回合并后的字符串 */
+function withMeta(raw: string | null, patch: Record<string, unknown>): string {
   let m: Record<string, unknown> = {};
   try {
-    m = e.meta ? JSON.parse(e.meta) : {};
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) m = parsed as Record<string, unknown>;
   } catch {
     m = {};
   }
   return JSON.stringify({ ...m, ...patch });
+}
+
+/** 一条书／影能从页面上改的三列 */
+interface ShelfCols {
+  body: string | null;
+  meta: string | null;
+  status: string | null;
+}
+
+/** patch 的约定：特殊键 `__body` 写 body 列、`status` 写 status 列，其余并进 meta */
+function splitPatch(patch: Record<string, unknown>): {
+  cols: { body?: string; status?: string };
+  meta: Record<string, unknown>;
+} {
+  const cols: { body?: string; status?: string } = {};
+  const meta: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "__body") cols.body = String(v ?? "");
+    else if (k === "status") cols.status = String(v ?? "");
+    else meta[k] = v;
+  }
+  return { cols, meta };
+}
+
+/**
+ * 把一次改动写进库。⚠️ **所有写入排成一队、每次都从库里重读这条再合并**
+ * （同 `projects/data.ts` 的 `editProject`）。
+ *
+ * 原来是拿页面 state 里那份 meta 合并后整份写回——那份是进页面时读的，
+ * 之后云端补进来的封面、别的设备打的评分都不在里面，一写就被盖掉。
+ * 排队是因为点星星和读后感失焦可能前后脚落库：不排队的话后写的那份里没有前一份的改动。
+ *
+ * 返回写完之后库里这三列的值；这条已经不在了（别处删了）⇒ 不写，返回 null。
+ */
+let saveChain: Promise<unknown> = Promise.resolve();
+function saveShelfPatch(id: string, patch: Record<string, unknown>): Promise<ShelfCols | null> {
+  const job = saveChain.then(async (): Promise<ShelfCols | null> => {
+    const db = await getDb();
+    const rows = await db.select<ShelfCols[]>(
+      "SELECT body, meta, status FROM study_entries WHERE id = $1 AND deleted_at IS NULL",
+      [id],
+    );
+    const cur = rows[0];
+    if (!cur) return null;
+    const { cols, meta } = splitPatch(patch);
+    const write: Partial<ShelfCols> = { ...cols };
+    if (Object.keys(meta).length > 0) write.meta = withMeta(cur.meta, meta);
+    await updateEntry(id, write);
+    return {
+      body: write.body !== undefined ? write.body : cur.body,
+      meta: write.meta !== undefined ? write.meta : cur.meta,
+      status: write.status !== undefined ? write.status : cur.status,
+    };
+  });
+  saveChain = job.catch(() => undefined);
+  return job;
 }
 
 /** 仪表盘摘要卡 */
@@ -339,15 +457,23 @@ function Card() {
 
 function Page() {
   const [all, setAll] = useState<Entry[]>([]);
-  // 翻开的那本书进 URL（#/bookshelf/<书id>），在书里刷新不会被弹回书架
+  // 库读完了没有。没读完之前不能给「还没有书」，带书 id 进来时也不能先闪一下书架
+  const [loaded, setLoaded] = useState(false);
+  // 页面位置全在 URL 里：`#/bookshelf`＝书籍那面墙（默认值不占段）、`#/bookshelf/movie`＝电影、
+  // `#/bookshelf/<书id>`＝翻开的那本书。刷新不会被弹回书架，也不会从电影跳回书籍。
+  // 第一段是 "movie" 就是电影，其余任何值都当书 id（书 id 是 UUID，撞不上这个词）。
   const [sub, nav] = useSubPath("bookshelf");
-  const openId = sub[0] ?? null;
-  const [shelf, setShelf] = useState<"book" | "movie">("book");
+  const shelf: "book" | "movie" = sub[0] === "movie" ? "movie" : "book";
+  const openId = sub[0] && sub[0] !== "movie" ? sub[0] : null;
+  // 每条各自的「第几次改」，见 patchEntry
+  const patchSeq = useRef<Record<string, number>>({});
 
   const reload = useCallback(() => {
     listAllEntries()
       .then((a) => setAll(a.filter((e) => e.board === "book" || e.board === "movie")))
-      .catch(() => {});
+      .catch(() => {})
+      // 读失败也要放行，否则永远停在「加载中…」、连加一本都做不了
+      .finally(() => setLoaded(true));
   }, []);
   useEffect(reload, [reload]);
 
@@ -369,37 +495,36 @@ function Page() {
     });
     setAll((a) => [e, ...a]);
   }
-  /** patch：特殊键 __body 写 body 列、status 写 status 列，其余并进 meta */
+  /** patch 的键怎么分见 splitPatch；真正写库的是 saveShelfPatch（重读再合并） */
   async function patchEntry(id: string, patch: Record<string, unknown>) {
-    const cur = all.find((e) => e.id === id);
-    if (!cur) return;
-    const dbPatch: Record<string, unknown> = {};
-    const metaPatch: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(patch)) {
-      if (k === "__body") dbPatch.body = v;
-      else if (k === "status") dbPatch.status = v;
-      else metaPatch[k] = v;
-    }
-    if (Object.keys(metaPatch).length > 0) dbPatch.meta = withMeta(cur, metaPatch);
+    const { cols, meta } = splitPatch(patch);
+    const hasMeta = Object.keys(meta).length > 0;
+    // 界面先跟上（星星要立刻亮）。这一步用的是页面上那份 meta，只管显示，不拿去写库
     setAll((a) =>
       a.map((e) =>
-        e.id === id
-          ? {
-              ...e,
-              ...("body" in dbPatch ? { body: dbPatch.body as string } : {}),
-              ...("status" in dbPatch ? { status: dbPatch.status as string } : {}),
-              ...("meta" in dbPatch ? { meta: dbPatch.meta as string } : {}),
-            }
-          : e,
+        e.id === id ? { ...e, ...cols, ...(hasMeta ? { meta: withMeta(e.meta, meta) } : {}) } : e,
       ),
     );
-    await updateEntry(id, dbPatch);
+    const mine = (patchSeq.current[id] ?? 0) + 1;
+    patchSeq.current[id] = mine;
+    try {
+      const saved = await saveShelfPatch(id, patch);
+      // 写完拿库里的结果把页面校准一次（云端补的封面这时才进页面）。
+      // 这条后面又有新的改动在排队 ⇒ 这次的结果已经旧了，不回填，否则连点两下星星会闪回去一下
+      if (saved && patchSeq.current[id] === mine) {
+        setAll((a) => a.map((e) => (e.id === id ? { ...e, ...saved } : e)));
+      }
+    } catch {
+      // 没写进去：界面已经先改了，重读一遍对齐成库里真实的样子，别让她以为存上了
+      reload();
+    }
   }
   async function del(id: string) {
     setAll((a) => a.filter((e) => e.id !== id));
-    await deleteEntry(id);
-    // 删掉的正是当前翻开的那本 ⇒ 别停在死 id 上（同 mini-table 那条坑）
+    // 删掉的正是当前翻开的那本 ⇒ 别停在死 id 上（同 mini-table 那条坑）。
+    // 回书架只在这里调一次，而且放在写库之前：等库回来再跳，中间那一帧是「书没了、地址还指着它」
     if (id === openId) nav([]);
+    await deleteEntry(id);
   }
 
   const bookCfg = SHELVES[0];
@@ -415,8 +540,10 @@ function Page() {
       return m;
     }, new Map<string, Entry[]>());
 
-  // 翻开了某本书 ⇒ 直接进书籍视图（BookBoard 内部按 openId 渲染本子）
-  const activeShelf = openId ? "book" : shelf;
+  // 切换条只在**真的翻开了一本书**时收起。地址里是个失效的 id（书删了、链接旧了）⇒ 页面上其实是书架，
+  // 切换条照常给，不然她没法去电影那边。带 id 进来、库还没读完时先不出（还不知道这本在不在，免得闪一下）
+  const openBook = openId ? (books.find((b) => b.id === openId) ?? null) : null;
+  const showSwitch = !(openId && (!loaded || openBook));
 
   return (
     <div className={PAGE}>
@@ -429,18 +556,18 @@ function Page() {
 
       {/* 书/影切换。刻意不做成两个模块——它俩形态一样（封面墙 + 评分 + 感想），
           共用一页比占两个侧栏入口划算 */}
-      {!openId && (
+      {showSwitch && (
         <div className="mb-4 flex gap-2">
           {SHELVES.map((s) => (
             <button
               key={s.key}
-              onClick={() => setShelf(s.key)}
+              onClick={() => nav(s.key === "movie" ? ["movie"] : [])}
               className={cn(
                 "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-                activeShelf === s.key ? "font-medium" : "text-muted-foreground hover:bg-accent",
+                shelf === s.key ? "font-medium" : "text-muted-foreground hover:bg-accent",
               )}
               style={
-                activeShelf === s.key
+                shelf === s.key
                   ? { background: s.c.bg, borderColor: s.c.accent, color: s.c.text }
                   : undefined
               }
@@ -455,7 +582,9 @@ function Page() {
         </div>
       )}
 
-      {activeShelf === "book" ? (
+      {!loaded ? (
+        <p className="py-10 text-sm text-muted-foreground">加载中…</p>
+      ) : shelf === "book" ? (
         <BookBoard
           cfg={bookCfg}
           books={books}

@@ -1,5 +1,5 @@
 /** 饮食页的小组件：体重、一餐、日期行、已记的一条、补剂格、饮品月历。 */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,45 @@ import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, SUBCARD } from "@/lib/ui";
 import { toDateStr, todayStr } from "@/lib/dates";
 import { type Drink, type DrinkSubtype, type MealKey, type Snack } from "./data";
+
+/**
+ * 一个体重框的草稿：框里显示什么、什么时候才写库。
+ *
+ * `saved` 是父级传进来的值（库里读到的，或上一次存进去的）。两条规矩：
+ * - **失焦时没改过、或改完和 `saved` 一样 ⇒ 不写库。** 原来是一失焦就写：库还没读完、或别的设备
+ *   刚记的体重还没到这台设备时，框里是空的，点进去再点出来就把空值写了进去，时间戳又是最新的，
+ *   同步「最后写入胜出」⇒ 手机上刚记的那个数被盖成空。
+ * - **`saved` 变了（云同步拉到新数）只在框没聚焦时才灌进来。** 聚焦时灌会把她正在打的数字冲掉。
+ *   聚焦期间错过的那次，在「没改过就失焦」时补上。
+ */
+function useWeightDraft(saved: string, save: (v: string) => void) {
+  const [draft, setDraft] = useState(saved);
+  const focused = useRef(false);
+  /** 这次聚焦期间她动过键盘没有 */
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setDraft(saved);
+  }, [saved]);
+  return {
+    value: draft,
+    onFocus: () => {
+      focused.current = true;
+    },
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      touched.current = true;
+      setDraft(e.target.value);
+    },
+    onBlur: (e: FocusEvent<HTMLInputElement>) => {
+      focused.current = false;
+      if (!touched.current) {
+        setDraft(saved);
+        return;
+      }
+      touched.current = false;
+      if (e.target.value !== saved) save(e.target.value);
+    },
+  };
+}
 
 /**
  * 体重两格：**前晚睡前** + **今晨空腹**（2026-07-29 Rosie 要求，放在补剂上面）。
@@ -26,11 +65,10 @@ export function WeightPair({
   thisMorning: string;
   onSave: (which: "lastPm" | "todayAm", v: string) => void;
 }) {
-  const [pm, setPm] = useState(lastNight);
-  const [am, setAm] = useState(thisMorning);
-  // 外部数据（云同步拉到的）变了要跟上
-  useEffect(() => setPm(lastNight), [lastNight]);
-  useEffect(() => setAm(thisMorning), [thisMorning]);
+  const pmBox = useWeightDraft(lastNight, (v) => onSave("lastPm", v));
+  const amBox = useWeightDraft(thisMorning, (v) => onSave("todayAm", v));
+  const pm = pmBox.value;
+  const am = amBox.value;
 
   const a = Number(am);
   const p = Number(pm);
@@ -56,8 +94,9 @@ export function WeightPair({
             type="number"
             step="0.1"
             value={pm}
-            onChange={(e) => setPm(e.target.value)}
-            onBlur={(e) => onSave("lastPm", e.target.value)}
+            onFocus={pmBox.onFocus}
+            onChange={pmBox.onChange}
+            onBlur={pmBox.onBlur}
             placeholder="kg"
             className="w-20"
           />
@@ -68,8 +107,9 @@ export function WeightPair({
             type="number"
             step="0.1"
             value={am}
-            onChange={(e) => setAm(e.target.value)}
-            onBlur={(e) => onSave("todayAm", e.target.value)}
+            onFocus={amBox.onFocus}
+            onChange={amBox.onChange}
+            onBlur={amBox.onBlur}
             placeholder="kg"
             className="w-20"
           />
@@ -111,19 +151,39 @@ export function MealRow({
 }: {
   meal: { key: MealKey; label: string; cook: string; takeout: string };
   saved: { content: string; calories: string };
-  onSubmit: (content: string, calories: string) => void;
+  /** 写库。**写成功才 resolve**（父级这时才更新 saved）；没写进去就 reject，这里接住后在按钮上说出来 */
+  onSubmit: (content: string, calories: string) => Promise<void>;
 }) {
   const [content, setContent] = useState(saved.content);
   const [cal, setCal] = useState(saved.calories);
+  /** 正在写库（这期间按钮点不了，免得连点两下发两次写入） */
+  const [saving, setSaving] = useState(false);
+  /** 上一次提交没写进去。父级只在写成功后才更新 saved，所以这时 dirty 仍是 true、按钮还亮着 */
+  const [failed, setFailed] = useState(false);
   const dirty = content !== saved.content || cal !== saved.calories;
   const empty = content.trim() === "" && cal.trim() === "";
 
-  /** ⚠️ 提交时把草稿也归一成 trim 后的值——否则父级存的是 trim 过的、
-   *  草稿还带着末尾空格，dirty 会永远是 true、按钮一直停在「确认提交」 */
-  function submit() {
+  /** ⚠️ 提交时把草稿也归一成和库里一样的值——否则父级存的是归一过的、草稿还是原样，
+   *  dirty 会永远是 true、按钮一直停在「确认提交」。两处归一：
+   *  内容 trim；热量取整（云端那一列是 integer，小数会让整张表传不上去，见 data.ts 的 roundCal）。 */
+  async function submit() {
+    if (saving) return;
     const c = content.trim();
+    const n = Number(cal);
+    const k = cal.trim() === "" || !isFinite(n) ? "" : String(Math.round(n));
     setContent(c);
-    onSubmit(c, cal);
+    setCal(k);
+    // 归一之后其实没变（只多打了个空格之类）⇒ 不用写
+    if (c === saved.content && k === saved.calories) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSubmit(c, k);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -174,11 +234,18 @@ export function MealRow({
           <Button
             size="sm"
             variant={dirty ? "default" : "outline"}
-            disabled={!dirty}
+            disabled={!dirty || saving}
             onClick={submit}
-            title={dirty ? "把这一餐写进库（也会同步到小表格周表）" : "没有未提交的改动"}
+            title={
+              !dirty
+                ? "没有未提交的改动"
+                : failed
+                  ? "刚才没写进库，这一餐还没存上"
+                  : "把这一餐写进库（也会同步到小表格周表）"
+            }
           >
-            {dirty ? "确认提交" : empty ? "还没填" : "已保存 ✓"}
+            {/* 没写进去就直接在按钮上说（不另加一块，这一行已经很挤）；写成功之前不显示「已保存」 */}
+            {dirty ? (failed ? "没存上，再点一次" : "确认提交") : empty ? "还没填" : "已保存 ✓"}
           </Button>
         </div>
       </div>

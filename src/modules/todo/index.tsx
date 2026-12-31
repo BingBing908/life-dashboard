@@ -286,16 +286,31 @@ function Page() {
    *  这一节的行=plan_items 本尊，增删改名天然同步，打卡/未完成走 plan_checks 同一条记录。 */
   const [studyAll, setStudyAll] = useState<PlanItem[]>([]);
   const [histNotes, setHistNotes] = useState<Record<string, string>>({}); // 各条目最近一天的笔记（历史已完成回看用，只读）
+  // 读完没有。没读完之前列表是空的，不能当成「真的没有」去显示「待办清空啦」／「今天没有排学习任务」
+  const [loaded, setLoaded] = useState(false); // 待办
+  const [studyLoaded, setStudyLoaded] = useState(false); // 学习条目
+  /** 有哪一样没读出来：页面上给一行小字，和「真的没有」分开 */
+  const [loadFailed, setLoadFailed] = useState(false);
   const today = todayStr();
 
   useEffect(() => {
-    listTodos().then(setTodos);
-    listNotes(today).then((m) => setNotes(Object.fromEntries(m)));
-    listCheckStatus(today).then(setSkipMap);
+    setLoadFailed(false);
+    const fail = () => setLoadFailed(true);
+    listTodos()
+      .then((ts) => {
+        setTodos(ts);
+        setLoaded(true);
+      })
+      .catch(fail);
+    listNotes(today).then((m) => setNotes(Object.fromEntries(m))).catch(fail);
+    listCheckStatus(today).then(setSkipMap).catch(fail);
     listItems()
-      .then((its) => setStudyAll(its.filter((i) => ["english", "ai", "cert"].includes(i.track))))
-      .catch(() => {});
-    listLatestNotes().then(setHistNotes);
+      .then((its) => {
+        setStudyAll(its.filter((i) => ["english", "ai", "cert"].includes(i.track)));
+        setStudyLoaded(true);
+      })
+      .catch(fail);
+    listLatestNotes().then(setHistNotes).catch(fail);
   }, [today]);
 
   /** 今天该做的学习条目 + 「接下来」（2026-09-20 Rosie：周一往周二写的项目要**立刻能在待办看见
@@ -498,6 +513,8 @@ function Page() {
             </div>
           </div>
 
+          {loadFailed && <p className="mb-3 text-sm text-muted-foreground">没读出来，刷新试试。</p>}
+
           {tab === "study" ? (
             <div className="space-y-2">
               {studyToday.map((i) => {
@@ -534,8 +551,11 @@ function Page() {
                   </div>
                 );
               })}
-              {studyToday.length === 0 && (
-                <p className="py-6 text-sm text-muted-foreground">今天没有排学习任务——去日程或时间轴加。</p>
+              {/* 没读完（或没读出来）时不说「今天没有排」——那是读完之后才下得了的结论 */}
+              {studyToday.length === 0 && (studyLoaded || !loadFailed) && (
+                <p className="py-6 text-sm text-muted-foreground">
+                  {studyLoaded ? "今天没有排学习任务——去日程或时间轴加。" : "加载中…"}
+                </p>
               )}
               {/* 接下来：提前写进日程的未来学习任务立刻可见，但不算今天；到那天自动升入上面 */}
               {studyUpcoming.length > 0 && (
@@ -703,6 +723,7 @@ function Page() {
                   <EditableText
                     value={t.detail ?? ""}
                     onSave={(v) => handleDetail(t.id, v)}
+                    allowEmpty
                     placeholder="补充要点：做什么、怎么做…"
                     className="mt-1 block truncate pl-1 text-xs leading-relaxed text-muted-foreground"
                     inputClassName="mt-1 w-full text-xs"
@@ -728,13 +749,16 @@ function Page() {
             ))}
           </div>
 
-          {pendingShown.length === 0 && finishedTodayShown.length === 0 && (
+          {/* 没读完（或没读出来）时不说「清空啦」——读失败那一行在卡片顶上，这里不再重复 */}
+          {pendingShown.length === 0 && finishedTodayShown.length === 0 && (loaded || !loadFailed) && (
             <p className="py-6 text-sm text-muted-foreground">
-              {filterQ || filterToday
-                ? "这个筛选下没有待办。"
-                : stale.length > 0
-                  ? "眼下没有正在做的。上面收着的那几条有空分一下。"
-                  : "待办清空啦，想到什么先记进来。"}
+              {!loaded
+                ? "加载中…"
+                : filterQ || filterToday
+                  ? "这个筛选下没有待办。"
+                  : stale.length > 0
+                    ? "眼下没有正在做的。上面收着的那几条有空分一下。"
+                    : "待办清空啦，想到什么先记进来。"}
             </p>
           )}
 

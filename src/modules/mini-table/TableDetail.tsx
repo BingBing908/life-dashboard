@@ -117,7 +117,12 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
       setAuto({});
       return;
     }
-    source.compute(weekDatesOf(weekMon)).then(setAuto).catch(() => {});
+    // 取消标志（同 MonthView）：连点 ◀ 时先发的查询可能后到，不拦的话表头是第 3 周、格子里却是第 4 周的数
+    let off = false;
+    source.compute(weekDatesOf(weekMon)).then((a) => !off && setAuto(a)).catch(() => {});
+    return () => {
+      off = true;
+    };
   }, [table.id, source, weekMon]);
 
   async function handleAddRow() {
@@ -131,9 +136,16 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
     await updateRowData(row.id, data);
   }
 
-  async function handleDeleteRow(rowId: string) {
-    setRows((rs) => rs.filter((r) => r.id !== rowId));
-    await deleteRow(rowId);
+  async function handleDeleteRow(row: MiniRow) {
+    // 同下面删列：触屏上垃圾桶常驻，蹭一下整行就没了。空行（刚加的、什么都没填）没东西可丢，不问。
+    const filled = Object.values(row.data).some((v) => v !== null && v !== undefined && v !== "" && v !== false);
+    if (filled) {
+      const first = columns.map((c) => row.data[c.id]).find((v) => typeof v === "string" && v.trim() !== "");
+      const name = typeof first === "string" ? `「${first.trim().slice(0, 20)}」这一行` : "这一行";
+      if (!window.confirm(`删除${name}？这一行所有格子的内容都会没掉。`)) return;
+    }
+    setRows((rs) => rs.filter((r) => r.id !== row.id));
+    await deleteRow(row.id);
   }
 
   async function handleAddColumn(col: MiniColumn) {
@@ -142,7 +154,12 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
     await updateColumns(table.id, next);
   }
 
+  // 绑了数据源的表的固定列（标签列 + 周一到周日）不给删除键：自动填靠的就是这几个列 id，
+  // 删掉之后「加一列」只能加出随机 id 的新列，从界面上加不回来。她自己另加的列照旧能删。
+  const isFixedCol = (colId: string) => !!source && (colId === source.itemCol || source.dayCols.includes(colId));
+
   async function handleDeleteColumn(colId: string) {
+    if (isFixedCol(colId)) return;
     // ⚠️⚠️ 触屏适配的副作用：hover 才出现的删除键现在在手机上**常驻**（不然点不到），
     // 而删列会抹掉整整一列数据，手指蹭一下就没了。所以这里必须确认一次。
     // 桌面端原本靠「要先 hover 才看得见」当保护，手机上那层保护没有了。
@@ -157,7 +174,7 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
     // 打开即占满整屏：整体撑满 main 的高度，表格区域自己滚（表头吸顶）
     <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="mb-4 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant="ghost" size="icon" onClick={onBack}>
+        <Button variant="ghost" size="icon" title="返回小表格" aria-label="返回小表格" onClick={onBack}>
           <ArrowLeft className="size-4" />
         </Button>
         <div className="min-w-[8rem] flex-1">
@@ -314,13 +331,16 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
                         {fmtMD(weekDates[source.dayCols.indexOf(col.id)])}
                       </span>
                     )}
-                    <button
-                      className="invisible text-muted-foreground hover:text-destructive group-hover:visible"
-                      title="删除此列"
-                      onClick={() => handleDeleteColumn(col.id)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                    {!isFixedCol(col.id) && (
+                      <button
+                        className="invisible text-muted-foreground hover:text-destructive group-hover:visible"
+                        title="删除此列"
+                        aria-label={`删除「${col.name}」这一列`}
+                        onClick={() => handleDeleteColumn(col.id)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
                   </span>
                 </TableHead>
               ))}
@@ -332,11 +352,10 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
               <TableRow key={row.id} className="group">
                 {shownColumns.map((col) => {
                   const label = source ? (row.data[source.itemCol] as string | undefined) : undefined;
-                  const isAuto =
-                    !!source &&
-                    !!label &&
-                    source.autoItems.includes(label) &&
-                    source.dayCols.includes(col.id);
+                  const autoRow = !!source && !!label && source.autoItems.includes(label);
+                  const isAuto = autoRow && !!source && source.dayCols.includes(col.id);
+                  // 自动行靠名字对上 autoItems：多打一个字整行就不再自动填。所以它的标签格只读（手填行照旧能改）
+                  const lockedLabel = autoRow && !!source && col.id === source.itemCol;
                   return (
                     // 长内容换行而不是把整列撑宽（否则一格长文本挤扁其余六天）。
                     // h-px 是让子元素 h-full 生效的老招：表格 h-full 摊高度后，td 的
@@ -354,6 +373,11 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
                         <div className="h-full min-h-14 px-3 py-2 text-sm text-muted-foreground/70" title="手填行不分周，回看时只读">
                           {row.data[col.id] === true ? "✓" : String(row.data[col.id] ?? "") || "—"}
                         </div>
+                      ) : lockedLabel ? (
+                        // 字号、内边距照着可编辑时那个 Input 抄（px-2.5 + 1px 边框、md 以上 text-sm、竖直居中），变只读后字不挪位置
+                        <div className="flex h-full min-h-14 items-center border border-transparent px-2.5 text-base md:text-sm" title="自动行的名字不能改：改了这一行就不再自动填">
+                          {label}
+                        </div>
                       ) : (
                         <Cell
                           column={col}
@@ -368,7 +392,8 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
                   <button
                     className="invisible text-muted-foreground hover:text-destructive group-hover:visible"
                     title="删除此行"
-                    onClick={() => handleDeleteRow(row.id)}
+                    aria-label="删除此行"
+                    onClick={() => handleDeleteRow(row)}
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -402,10 +427,9 @@ function WeekPicker({ value, max, onPick }: { value: string; max: string; onPick
   const [mode, setMode] = useState<"month" | "year">("month");
   const [ym, setYm] = useState(value.slice(0, 7)); // "YYYY-MM"
   const year = Number(ym.slice(0, 4));
-  const shiftMonth = (n: number) => {
-    const d = new Date(year, Number(ym.slice(5, 7)) - 1 + n, 1);
-    setYm(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  };
+  // 翻页：月模式挪一个月（`@/lib/dates` 的 shiftMonth），年模式挪一年、月份不变
+  const page = (n: number) => setYm(mode === "month" ? shiftMonth(ym, n) : `${year + n}${ym.slice(4)}`);
+  const pageUnit = mode === "month" ? "月" : "年";
   // 该月覆盖的周（以周一代表）：从含 1 号的那周起，最多 6 周，周一超出当月为止
   const weeks: string[] = [];
   let m = mondayOf(`${ym}-01`);
@@ -434,7 +458,7 @@ function WeekPicker({ value, max, onPick }: { value: string; max: string; onPick
       />
       <PopoverContent className="w-64 space-y-2">
         <div className="flex items-center justify-between">
-          <Button variant="ghost" size="icon-sm" onClick={() => (mode === "month" ? shiftMonth(-1) : setYm(`${year - 1}${ym.slice(4)}`))}>
+          <Button variant="ghost" size="icon-sm" title={`上一${pageUnit}`} aria-label={`上一${pageUnit}`} onClick={() => page(-1)}>
             <ChevronLeft className="size-4" />
           </Button>
           <button
@@ -444,7 +468,7 @@ function WeekPicker({ value, max, onPick }: { value: string; max: string; onPick
           >
             {mode === "month" ? `${year} 年 ${Number(ym.slice(5, 7))} 月` : `${year} 年`}
           </button>
-          <Button variant="ghost" size="icon-sm" onClick={() => (mode === "month" ? shiftMonth(1) : setYm(`${year + 1}${ym.slice(4)}`))}>
+          <Button variant="ghost" size="icon-sm" title={`下一${pageUnit}`} aria-label={`下一${pageUnit}`} onClick={() => page(1)}>
             <ChevronRight className="size-4" />
           </Button>
         </div>
@@ -538,7 +562,8 @@ function AddColumnButton({ onAdd }: { onAdd: (col: MiniColumn) => void }) {
           <Label>类型</Label>
           <Select value={type} onValueChange={(v) => setType(v as ColumnType)}>
             <SelectTrigger>
-              <SelectValue />
+              {/* Base UI 的 SelectValue 不传 render 函数就显示原始 value（text／number），要自己映射成中文 */}
+              <SelectValue>{(v) => COLUMN_TYPES.find((t) => t.value === v)?.label ?? "选类型"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {COLUMN_TYPES.map((t) => (

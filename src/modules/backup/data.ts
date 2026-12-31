@@ -1,6 +1,6 @@
 import { getDb, getDeviceId, nowIso } from "@/lib/db";
 import { formatDateCn, todayStr } from "@/lib/dates";
-import { TABLES, getSyncFailures, isSyncing, runSync, syncDiagnostics, syncEnabled, upsertLocal, type Row } from "@/lib/sync";
+import { TABLES, getSyncFailures, isSyncing, lastRunSkipped, runSync, syncDiagnostics, syncEnabled, upsertLocal, type Row } from "@/lib/sync";
 
 /**
  * 整站备份和恢复（2026-12-30）。备份＝把本地库 15 张表原样写进一个 JSON 文件（含软删的行）。
@@ -59,6 +59,10 @@ export async function settle(): Promise<number> {
   if (!syncEnabled()) return 0;
   await waitIdle();
   await runSync();
+  // ⚠️ 断网、或者等了半分钟前一轮还没跑完时，runSync 是「没跑就返回」，不是「跑完了没变化」。
+  // 下面两项查的都是以前留下的记录（失败名单、本次会话同步过没有），这一轮没跑它们照样是干净的，
+  // 会把「根本没同步」当成「都同步上了」放行恢复。所以没跑＝全部算没同步上。
+  if (lastRunSkipped()) return TABLES.length;
   const bad = new Set(getSyncFailures().map((f) => f.table));
   for (const d of await syncDiagnostics()) if (!d.syncedNow) bad.add(d.table);
   return bad.size;
@@ -77,7 +81,11 @@ export async function snapshot(): Promise<BackupFile> {
 
 /** 没删的行数，给她看的那个数 */
 export function liveCount(b: BackupFile): number {
-  return Object.values(b.tables).reduce((n, rows) => n + rows.filter((r) => !r.deleted_at).length, 0);
+  // 文件是外面读进来的：某张表不是数组、某一行不是对象都不算数，别在这里抛英文报错
+  return Object.values(b.tables).reduce(
+    (n, rows) => n + (Array.isArray(rows) ? rows.filter((r) => !!r && typeof r === "object" && !r.deleted_at).length : 0),
+    0,
+  );
 }
 
 const LAST_KEY = "pwt-last-backup";
@@ -153,6 +161,9 @@ export function parseBackup(text: string): BackupFile {
   }
   if (!b || b.app !== "life-dashboard" || !b.tables || typeof b.tables !== "object") throw new Error("这不是从这里存出去的备份文件。");
   if (b.format !== 1) throw new Error("这份备份是更新的版本存的，先刷新页面再试。");
+  // 存出去的文件每张表都是一个数组。不是数组＝文件被改过或者坏了，比对出来的结果不可信，直接不收
+  if (Array.isArray(b.tables) || Object.values(b.tables).some((rows) => !Array.isArray(rows)))
+    throw new Error("这份备份文件里的内容不完整，可能被改过或者没存完整，读不了。");
   return b as BackupFile;
 }
 

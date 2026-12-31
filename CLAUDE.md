@@ -148,6 +148,9 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
   周中改了「只影响以后」的东西，本周已过的列不会变 ⇒ **让她点「下一周」看**，别为了当周看得见而破例原地改。
   ⚠️ 「仅这一天」＝她看着的那一周里的那天；双击空白加待办落在**双击的那一列的日期**；高亮今天按 `d.date === today`，别按周几。
   ⚠️ 没有「工作」块的那天只挂明确排在那天的、或那天做完的待办（`looseTodos`）。
+  ⚠️ **「某天挂哪些待办」只有 `todo/data` 的 `todosOnDate` 一处**（时间轴「当前」「本周」和日程共用），别在页面里再写一份。
+  ⚠️ 时间轴 `index.tsx` 里 `workTodos` 必须定义在 `overtimeNoBlock` **前面**（周末渲染中途就会用到；挪到后面＝周末整页白屏）。
+  ⚠️ **编辑条目时传给 `editItemFrom`／`createItem` 的必须是没套经期的原始条目**（日程 `rawItems`、时间轴 `rawOf`），否则经期文案会被写成正式说明。
 - **待办 `todo`**：四象限 + 今天。已完成按 `done_at` 分流。**放久了的**（`isStaleTodo`：没做完且 30 天没动）收在页顶一行。
   ⚠️ **「今天要做」的口径有五处**：待办页、总览顶排、时间轴工作域、日程周视图、回来模式——都要带 `!isStaleTodo` 和 `!isStaleStudyTodo`，新增读待办的地方别漏。
   ⚠️ **我直接 PATCH 云端 `todos` 会刷新 `updated_at` ⇒ 等于替她点了「还要做」**。
@@ -236,6 +239,9 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 
 - Supabase 项目 `mqzvjrhfvjjuanjkwfsw`，**隐私档位 A**：无登录、anon key + 宽松 RLS（她 2026-07-20 拍板）。anon key 本就是放前端的公开值。
 - `runSync()`：逐表本地↔云全量双向合并，`updated_at` 最后写入胜出，`deleted_at` 当普通字段同步。首次进入先同步再渲染，之后聚焦 + 每 30s 同步。
+  - ⚠️ **刷新视图只走 `App.tsx` 的 `bump`**：后台那几轮拉到变化只记一笔 `oweRefresh`，回前台时一起还；**她正停在有字的输入框里就不刷**（重挂会清掉没提交的字）。别在别处直接加 `syncTick`。
+  - ⚠️ **写回 `meta` 一律「先从库里重读、在它上面合并」**（日日学 `patchEntry`、书架 `saveShelfPatch`、台账 `editProject`、代码题 `saveWork`）；往数组里追加的补丁用**函数形式** `patchEntry(id, (fresh) => …)`。拿页面上的旧 meta 整份写回＝盖掉别的设备和我刚写的东西。
+  - 当前页面外面包着 `ErrorBoundary`（只接渲染阶段的错，侧栏在外面）。`runSync` 没跑就返回（断网／正在跑）时 `lastRunSkipped()` 为真——备份恢复靠它判「没同步上」。
 - ⚠️ **开发模式默认不联云**（防测试数据污染生产）；dev 里要联云手动 `localStorage.setItem('pwt-sync-on','1')`。
 - **我可以直接 curl 读写云**（`…/rest/v1/<表>`）。⚠️ 批量 DELETE 会被安全分类器拦 ⇒ 让她在 Supabase SQL Editor 跑。
 - **铁律：个人 API Key 绝不进 GitHub，也不建议「加密后提交」**。需要时由她在运行时填进自己浏览器的 localStorage；要 App 自动调模型的正解是服务端代理（二期）。

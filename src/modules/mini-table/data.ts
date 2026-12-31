@@ -41,7 +41,21 @@ export async function listTables(): Promise<MiniTable[]> {
   const rows = await db.select<TableRowRaw[]>(
     "SELECT id, name, columns FROM mini_tables WHERE deleted_at IS NULL ORDER BY created_at",
   );
-  return rows.map((r) => ({ ...r, columns: JSON.parse(r.columns) }));
+  // ⚠️ 一行一行地解析、坏的跳过（2027-01-01）：原来是整批 map，任何一张表的 columns 不是合法 JSON，
+  //    整个小表格页就是空的（云端谁都能写，这一列坏掉不是不可能）。columns 解析出来不是数组的当成没有列。
+  const out: MiniTable[] = [];
+  for (const r of rows) {
+    try {
+      const cols: unknown = JSON.parse(r.columns);
+      const columns = Array.isArray(cols)
+        ? cols.filter((c): c is MiniColumn => !!c && typeof c === "object")
+        : [];
+      out.push({ id: r.id, name: r.name, columns });
+    } catch {
+      console.warn(`[mini-table] 表 ${r.id} 的 columns 读不出来，先跳过`);
+    }
+  }
+  return out;
 }
 
 /** 每张表的行数，一次查完（列表页外显用，避免每张表各查一次） */
@@ -102,7 +116,19 @@ export async function listRows(tableId: string): Promise<MiniRow[]> {
     "SELECT id, table_id, data, sort_order FROM mini_table_rows WHERE table_id = $1 AND deleted_at IS NULL ORDER BY sort_order, created_at",
     [tableId],
   );
-  return rows.map((r) => ({ ...r, data: JSON.parse(r.data) }));
+  // 同 listTables：坏的那一行跳过，别让它把整张表带空。
+  // data 是 null 的当成空行（还能照常填）；解析出来不是「列 id → 值」那种对象的算坏行。
+  const out: MiniRow[] = [];
+  for (const r of rows) {
+    try {
+      const data: unknown = JSON.parse(r.data) ?? {};
+      if (typeof data !== "object" || Array.isArray(data)) continue;
+      out.push({ ...r, data: data as Record<string, unknown> });
+    } catch {
+      console.warn(`[mini-table] 行 ${r.id} 的 data 读不出来，先跳过`);
+    }
+  }
+  return out;
 }
 
 export async function addRow(tableId: string): Promise<MiniRow> {

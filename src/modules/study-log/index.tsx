@@ -4,7 +4,7 @@ import { PAGE } from "@/lib/ui";
 import { todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import { type AppModule } from "../types";
-import { createEntry, listAllEntries, updateEntry, type Board, type Entry } from "./data";
+import { createEntry, getEntry, listAllEntries, updateEntry, type Board, type Entry } from "./data";
 import { listAnswers, redoPatch } from "./answers";
 import { dueWords, wordPassPatch } from "./wordReview";
 import { NceBoard } from "./nce/NceBoard";
@@ -30,10 +30,65 @@ function Card() {
   return <p className="text-sm text-muted-foreground">{n === null ? "加载中…" : `共 ${n} 条`}</p>;
 }
 
+/** 写回的补丁：直接给一份；或者给一个函数，等拿到库里最新的那一条再算（补丁要在旧值上叠加时用这种） */
+type EntryPatchArg = Record<string, unknown> | ((fresh: Entry) => Record<string, unknown>);
+/** 真正写进库的那几列 */
+type EntryCols = { body?: string | null; status?: string | null; meta?: string };
+
+/**
+ * 把一份补丁写进一条内容。特殊键 `__body` 写 body 列、`status` 写 status 列，其余并进 meta。
+ *
+ * ⚠️ **先从库里重读这一条，再在它上面合并**（2027-01-01，同代码题的 `saveWork`）：
+ * 原来拿页面 state 里的 meta 整份写回，而后台同步拉到新数据时刻意不刷新视图——
+ * 于是别的设备刚记的复习、Claude 刚写进来的 `homework`／`fb`，会被这台设备上的一次「标看完」盖回去。
+ * 现在只有补丁里点名的那几个键会变，别的键一律以库里的为准。
+ *
+ * 返回写进去的列（什么都没变、或这条已经不在了返回 null），页面拿它更新自己的 state。
+ */
+async function writeEntryPatch(id: string, arg: EntryPatchArg): Promise<EntryCols | null> {
+  const fresh = await getEntry(id);
+  if (!fresh) return null;
+  const patch = typeof arg === "function" ? arg(fresh) : arg;
+  const cols: EntryCols = {};
+  const metaPatch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "__body") cols.body = v as string | null;
+    else if (k === "status") cols.status = v as string | null;
+    else metaPatch[k] = v;
+  }
+  if (Object.keys(metaPatch).length > 0) {
+    /**
+     * 记下「哪天做完的」（`meta.doneOn`）——今日进度按它归属，见 todayProgress。
+     * ⚠️ 判据是**完成状态是否由未完成翻成完成**，而不是"有没有点标看完"：
+     * 这样三种完成方式（手动标看完 / 默写够遍数 / 交作业被批改）全都自动记上日期，
+     * 不用在每个入口各写一遍（漏一个就会有条目永远算不进当天进度）。
+     * 取消完成时清掉它，免得下次重新完成还挂着旧日期。
+     * ⚠️ 「之前完成没有」也看库里重读的那份，不看页面上的。
+     */
+    const was = entryDone(fresh);
+    const probe = entryDone({ ...fresh, meta: withMeta(fresh, metaPatch) });
+    if (!was && probe) metaPatch.doneOn = todayStr();
+    else if (was && !probe) metaPatch.doneOn = null;
+    cols.meta = withMeta(fresh, metaPatch);
+  }
+  if (Object.keys(cols).length === 0) return null;
+  await updateEntry(id, cols);
+  return cols;
+}
+
+/**
+ * 写回要**一个一个来**：单词复习里同一条内容的几个词会连着过，每次都是「重读 → 叠加 → 写回」，
+ * 两次同时跑会读到同一份旧值，后写的把先写的那个词盖掉。
+ * 放在模块顶层而不是组件里：页面被同步重挂的那一刻，上一个实例没写完的也还排在同一条队里。
+ */
+let patchQueue: Promise<void> = Promise.resolve();
+
 function Page() {
   const [all, setAll] = useState<Entry[]>([]);
   // 答案集是带着子路径直接进来的页：库没读完前不能把「空」当成「没有批改」渲染出去
   const [loaded, setLoaded] = useState(false);
+  // 库没读出来：和「真的一条都没有」是两回事，要说出来（否则下面各处会永远停在「加载中…」）
+  const [loadFailed, setLoadFailed] = useState(false);
   // 在用的板块（其余的折叠起来，见 boards.ts）
   const [active, setActive] = useState<Set<Board>>(() => new Set(CORE_BOARDS));
   // 位置全进 URL：#/study-log/<板块>，书籍再多一段 #/study-log/book/<书id>
@@ -52,11 +107,19 @@ function Page() {
 
   const reload = useCallback(() => {
     // 两样一起读完再渲染：先出题目后出「在用板块」会让复习条数闪一下
-    Promise.all([listAllEntries(), getActiveBoards().catch(() => new Set<Board>(CORE_BOARDS))]).then(([a, act]) => {
-      setAll(a);
-      setActive(act);
-      setLoaded(true);
-    });
+    Promise.all([listAllEntries(), getActiveBoards().catch(() => new Set<Board>(CORE_BOARDS))])
+      .then(([a, act]) => {
+        setAll(a);
+        setActive(act);
+        setLoadFailed(false);
+        setLoaded(true);
+      })
+      .catch((err) => {
+        // 读失败也要放行：不然各处一直「加载中…」，她分不清是慢还是坏了。页面顶上会说一句
+        console.error("[日日学] 读库失败", err);
+        setLoadFailed(true);
+        setLoaded(true);
+      });
   }, []);
   useEffect(() => {
     reload();
@@ -81,32 +144,19 @@ function Page() {
   }
   /* addBook / addMovie / addNote 已随书影一起搬去 `modules/bookshelf`（2026-09-01）。
      数据还在同一张 study_entries 表里，只是入口独立了。 */
-  /** patch: 特殊键 __body 写 body 列；其余并进 meta（status/finish_date 特判） */
-  async function patchEntry(id: string, patch: Record<string, unknown>) {
-    const cur = all.find((e) => e.id === id);
-    if (!cur) return;
-    const dbPatch: Record<string, unknown> = {};
-    const metaPatch: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(patch)) {
-      if (k === "__body") dbPatch.body = v;
-      else if (k === "status") dbPatch.status = v;
-      else metaPatch[k] = v;
-    }
-    if (Object.keys(metaPatch).length > 0) {
-      /**
-       * 记下「哪天做完的」（`meta.doneOn`）——今日进度按它归属，见 todayProgress。
-       * ⚠️ 判据是**完成状态是否由未完成翻成完成**，而不是"有没有点标看完"：
-       * 这样三种完成方式（手动标看完 / 默写够遍数 / 交作业被批改）全都自动记上日期，
-       * 不用在每个入口各写一遍（漏一个就会有条目永远算不进当天进度）。
-       * 取消完成时清掉它，免得下次重新完成还挂着旧日期。
-       */
-      const probe = entryDone({ ...cur, meta: withMeta(cur, metaPatch) });
-      if (!entryDone(cur) && probe) metaPatch.doneOn = todayStr();
-      else if (entryDone(cur) && !probe) metaPatch.doneOn = null;
-      dbPatch.meta = withMeta(cur, metaPatch);
-    }
-    setAll((a) => a.map((e) => (e.id === id ? { ...e, ...("body" in dbPatch ? { body: dbPatch.body as string } : {}), ...("status" in dbPatch ? { status: dbPatch.status as string } : {}), ...("meta" in dbPatch ? { meta: dbPatch.meta as string } : {}) } : e)));
-    await updateEntry(id, dbPatch);
+  /**
+   * 改一条内容（合并规则见 writeEntryPatch）。排队执行，写进库之后才更新页面：
+   * 页面上显示的就是库里真有的，不会出现「看着存了其实没存上」。
+   * 补丁要在旧值上叠加（往数组里加一条之类）的，传函数形式，拿库里最新的那条算。
+   */
+  function patchEntry(id: string, patch: EntryPatchArg): Promise<void> {
+    const run = patchQueue.then(async () => {
+      const cols = await writeEntryPatch(id, patch);
+      if (cols) setAll((a) => a.map((e) => (e.id === id ? { ...e, ...cols } : e)));
+    });
+    // 一次失败不能卡住后面排着的；失败本身留在控制台（调用方都不等结果，往外抛只会变成没人接的拒绝）
+    patchQueue = run.catch((err) => console.error("[日日学] 没存上", id, err));
+    return patchQueue;
   }
   /* del() 也随书影搬去了 bookshelf——日日学这边的条目是我推进来的、只读不删
      （EntryDoc 刻意「只展示不可删，防误删」），所以这里不再需要删除函数。 */
@@ -186,6 +236,8 @@ function Page() {
         )}
       </div>
 
+      {loadFailed && <p className="mb-3 text-sm text-amber-700">内容没读出来，刷新试试。</p>}
+
       {!board && !isAnswers && !isRedo && (
         <Landing
           entries={all}
@@ -232,7 +284,8 @@ function Page() {
             a={redoAnswer}
             done={sub[2] === "done"}
             onSave={(text) => {
-              patchEntry(redoAnswer.entry.id, redoPatch(redoAnswer.entry, text, todayStr()));
+              // 往 meta.redo 里追加一版：基于库里最新的那条算，别的设备刚存的那一版不会被顶掉
+              void patchEntry(redoAnswer.entry.id, (fresh) => redoPatch(fresh, text, todayStr()));
               nav(["redo", redoAnswer.entry.id, "done"]);
             }}
             onAgain={() => nav(["redo", redoAnswer.entry.id])}
@@ -242,24 +295,27 @@ function Page() {
           <p className="text-sm text-muted-foreground">这条还没有批改过的作业，没法重做。回答案集挑一道。</p>
         ))}
 
-      {board === "review" && (
-        <ReviewBoard
-          entries={used}
-          onPass={(id, stats) => {
-            const e = all.find((x) => x.id === id);
-            if (e) patchEntry(id, passPatch(e, rvToday, stats));
-          }}
-          onWordPass={(card, stats) => {
-            // 单词进度写回它所属精读条目的 meta.wordSrs（不建新表）。
-            // 必须用最新的 all 里那条重算——同一条目的多个词会连着过，
-            // 每次都要基于上一次叠加后的 wordSrs。
-            const e = all.find((x) => x.id === card.entryId);
-            if (!e) return;
-            const patch = wordPassPatch(e, card.en, rvToday, stats);
-            if (Object.keys(patch).length > 0) patchEntry(card.entryId, patch);
-          }}
-        />
-      )}
+      {/* ⚠️ 等库读完再渲染：单词复习的队列只在打开那一刻取一次（WordReview），
+          首帧拿到的是空数组就定格成「到期 0 个」——刷新、从总览点进来、同步重挂都会中。 */}
+      {board === "review" &&
+        (loaded ? (
+          <ReviewBoard
+            entries={used}
+            onPass={(id, stats) => {
+              // 复习记录是往 meta.revs 里追加：基于库里最新的那条算（函数形式），不拿页面上的旧值
+              void patchEntry(id, (fresh) => passPatch(fresh, rvToday, stats));
+            }}
+            onWordPass={(card, stats) => {
+              // 单词进度写回它所属精读条目的 meta.wordSrs（不建新表）。
+              // 同一条目的多个词会连着过，每次都要基于上一次叠加后的 wordSrs——
+              // 所以用函数形式（重读库里最新的那条再算），而且 patchEntry 是排队一个一个写的。
+              // 今天已经记过的词 wordPassPatch 返回空补丁，writeEntryPatch 见空就不写。
+              void patchEntry(card.entryId, (fresh) => wordPassPatch(fresh, card.en, rvToday, stats));
+            }}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">加载中…</p>
+        ))}
 
       {board === "english" && cfg && (
         <div className="space-y-6">

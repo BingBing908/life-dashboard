@@ -68,7 +68,9 @@ function buildDay(
   dayNum: number,
   date: string,
   items: PlanItem[],
-  todosForDay: Todo[],
+  /** 过滤掉学习类之后的全部待办；这一天显示哪几条在下面找到「工作」块之后再算 */
+  workTodos: Todo[],
+  today: string,
   meals: Record<string, string>,
 ): { blocks: Block[]; noTime: PlanItem[]; looseTodos: Todo[] } {
   const blocks: Block[] = [];
@@ -111,13 +113,16 @@ function buildDay(
   }
   // 今天的待办装进第一个「工作」块——一个时间段＝一段，段里装多个条目（Rosie 要的联动）
   const work = blocks.find((b) => b.parts[0]?.label === "工作");
+  // 这一天该显示的待办。有没有「工作」块会影响收哪些（没有的那天不收逾期顺延的）——
+  // 这条规矩在 todosOnDate 里，和时间轴共用，别在这儿另写一遍过滤
+  const todosForDay = todosOnDate(workTodos, date, today, !!work);
   if (work) work.parts.push(...todosForDay.map((t) => ({ label: t.title, todoDone: t.done === 1 })));
   /**
    * 这天没有「工作」块（周末）时待办没处装，原来就整个不显示（2026-12-24 修）。
    * 现在挂到这一列底下，和没写钟点的计划放一起。⚠️ **只收两种**：明确排在这一天的（`due_date` 正好是这天）、
    * 这一天做完的。逾期顺延过来的不收——工作域是 weekdaysOnly，周六打开不该被周五没做完的活堆一列。
    */
-  const looseTodos = work ? [] : todosForDay.filter((t) => t.done === 1 || t.due_date === date);
+  const looseTodos = work ? [] : todosForDay;
 
   plans.sort((a, b) => a.from - b.from || a.to - b.to);
   /** ⚠️ 合并规则（2026-09-20 Rosie 容器模型定稿）：**同组（grp）且间隔≤30min 合成一个块**，
@@ -212,7 +217,7 @@ export function Timetable({
       name,
       dayNum,
       date,
-      ...buildDay(dayNum, date, items, todosOnDate(workTodos, date, today), weekMeals[date] ?? {}),
+      ...buildDay(dayNum, date, items, workTodos, today, weekMeals[date] ?? {}),
       checks: weekChecks[date],
     };
   });
