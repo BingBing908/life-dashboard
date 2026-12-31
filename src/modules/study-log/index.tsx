@@ -43,11 +43,12 @@ type EntryCols = { body?: string | null; status?: string | null; meta?: string }
  * 于是别的设备刚记的复习、Claude 刚写进来的 `homework`／`fb`，会被这台设备上的一次「标看完」盖回去。
  * 现在只有补丁里点名的那几个键会变，别的键一律以库里的为准。
  *
- * 返回写进去的列（什么都没变、或这条已经不在了返回 null），页面拿它更新自己的 state。
+ * 返回库里现在的这一条（`wrote`＝这次有没有真的写）；这条已经不在了返回 `gone`。页面拿它更新自己的 state。
  */
-async function writeEntryPatch(id: string, arg: EntryPatchArg): Promise<EntryCols | null> {
+type WriteResult = { gone: true } | { gone: false; entry: Entry; wrote: boolean };
+async function writeEntryPatch(id: string, arg: EntryPatchArg): Promise<WriteResult> {
   const fresh = await getEntry(id);
-  if (!fresh) return null;
+  if (!fresh) return { gone: true };
   const patch = typeof arg === "function" ? arg(fresh) : arg;
   const cols: EntryCols = {};
   const metaPatch: Record<string, unknown> = {};
@@ -71,9 +72,9 @@ async function writeEntryPatch(id: string, arg: EntryPatchArg): Promise<EntryCol
     else if (was && !probe) metaPatch.doneOn = null;
     cols.meta = withMeta(fresh, metaPatch);
   }
-  if (Object.keys(cols).length === 0) return null;
+  if (Object.keys(cols).length === 0) return { gone: false, entry: fresh, wrote: false };
   await updateEntry(id, cols);
-  return cols;
+  return { gone: false, entry: { ...fresh, ...cols }, wrote: true };
 }
 
 /**
@@ -148,15 +149,28 @@ function Page() {
    * 改一条内容（合并规则见 writeEntryPatch）。排队执行，写进库之后才更新页面：
    * 页面上显示的就是库里真有的，不会出现「看着存了其实没存上」。
    * 补丁要在旧值上叠加（往数组里加一条之类）的，传函数形式，拿库里最新的那条算。
+   * 返回「这次写进去了没有」：要紧的调用方（遮住重做）拿它决定清不清草稿。
    */
-  function patchEntry(id: string, patch: EntryPatchArg): Promise<void> {
+  function patchEntry(id: string, patch: EntryPatchArg): Promise<boolean> {
     const run = patchQueue.then(async () => {
-      const cols = await writeEntryPatch(id, patch);
-      if (cols) setAll((a) => a.map((e) => (e.id === id ? { ...e, ...cols } : e)));
+      const res = await writeEntryPatch(id, patch);
+      if (res.gone) {
+        // 这条已经不在了（别的设备删了、同步拉到了但页面没刷新）：从页面上拿掉，免得点了没反应
+        setAll((a) => a.filter((e) => e.id !== id));
+        return false;
+      }
+      // 没写的（补丁是空的：别的设备今天已经复习过这条）也换成库里最新的那份，
+      // 否则那张复习卡显示通过了却一直留在列表里
+      const now = res.entry;
+      setAll((a) => a.map((e) => (e.id === id ? now : e)));
+      return res.wrote;
     });
-    // 一次失败不能卡住后面排着的；失败本身留在控制台（调用方都不等结果，往外抛只会变成没人接的拒绝）
-    patchQueue = run.catch((err) => console.error("[日日学] 没存上", id, err));
-    return patchQueue;
+    // 一次失败不能卡住后面排着的；失败本身留在控制台
+    patchQueue = run.then(
+      () => undefined,
+      (err) => console.error("[日日学] 没存上", id, err),
+    );
+    return run.catch(() => false);
   }
   /* del() 也随书影搬去了 bookshelf——日日学这边的条目是我推进来的、只读不删
      （EntryDoc 刻意「只展示不可删，防误删」），所以这里不再需要删除函数。 */
@@ -283,10 +297,12 @@ function Page() {
             key={redoAnswer.entry.id}
             a={redoAnswer}
             done={sub[2] === "done"}
-            onSave={(text) => {
+            onSave={async (text) => {
               // 往 meta.redo 里追加一版：基于库里最新的那条算，别的设备刚存的那一版不会被顶掉
-              void patchEntry(redoAnswer.entry.id, (fresh) => redoPatch(fresh, text, todayStr()));
-              nav(["redo", redoAnswer.entry.id, "done"]);
+              const ok = await patchEntry(redoAnswer.entry.id, (fresh) => redoPatch(fresh, text, todayStr()));
+              // 存上了才翻到对照页；没存上留在原地，写的字还在框里
+              if (ok) nav(["redo", redoAnswer.entry.id, "done"]);
+              return ok;
             }}
             onAgain={() => nav(["redo", redoAnswer.entry.id])}
             onBack={() => nav(["answers"])}

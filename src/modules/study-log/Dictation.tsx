@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CARD, READ_BODY, READ_TITLE } from "@/lib/ui";
-import { type Entry } from "./data";
+import { type Entry, type EntryPatch } from "./data";
 import { ReviewTrack } from "./ReviewTrack";
 import {
   type ArtAtt,
@@ -16,7 +16,7 @@ import {
   enOk,
   shuffle,
 } from "./grading";
-import { dictState, parseMetaObj } from "./entryState";
+import { appendAtt, dictState, parseMetaObj } from "./entryState";
 import { MyNote, NoteButton } from "./MyNote";
 
 /**
@@ -231,6 +231,7 @@ export function WordDictation({ words, attempts, onSave, accent }: { words: Word
             <div key={i} className="flex items-center gap-2">
               <span className="w-24 shrink-0 text-sm">{phase === "e2c" ? w.en : w.cn} →</span>
               <input
+                data-draft="1"
                 value={val}
                 onChange={(e) => (phase === "e2c" ? setE2c((s) => ({ ...s, [i]: e.target.value })) : setC2e((s) => ({ ...s, [i]: e.target.value })))}
                 className="h-8 flex-1 rounded-md border bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-primary/40"
@@ -293,7 +294,7 @@ export function ArticleDictation({ article, attempts, onSave, accent }: { articl
     <div className="mt-3 rounded-lg border p-3" style={{ borderColor: accent + "55" }}>
       {tabs}
       <p className="mb-2 text-sm font-medium">默写（凭记忆写出原文）</p>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="在这里默写整篇……" className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40" />
+      <textarea data-draft="1" value={text} onChange={(e) => setText(e.target.value)} placeholder="在这里默写整篇……" className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40" />
       {graded && (
         <div className="mt-2 text-sm">
           <p className="mb-1">
@@ -376,7 +377,7 @@ function ReadingDictation({ articleEn, articleCn, attempts, onSave, accent }: { 
       <p className="mb-2 text-sm font-medium">{prompt}</p>
       {mode === "en2cn" && <p className="mb-2 whitespace-pre-wrap rounded-md border p-2.5 text-sm leading-relaxed" style={{ background: accent + "10", borderColor: accent + "33" }}>{articleEn}</p>}
       {mode === "cn2en" && <p className="mb-2 whitespace-pre-wrap rounded-md border p-2.5 text-sm leading-relaxed text-muted-foreground" style={{ background: accent + "10", borderColor: accent + "33" }}>{articleCn}</p>}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === "en2cn" ? "写中文翻译……" : "写英文……"} className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40" />
+      <textarea data-draft="1" value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === "en2cn" ? "写中文翻译……" : "写英文……"} className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary/40" />
       {graded && (
         <div className="mt-2 text-sm">
           <p className="mb-1">
@@ -400,7 +401,7 @@ function ReadingDictation({ articleEn, articleCn, attempts, onSave, accent }: { 
 }
 
 /** 英语精读卡：左文章（可展开整段中文 + 默写），右竖排单词本（可默写） */
-export function ReadingCard({ entry, accent, onPatch }: { entry: Entry; accent: string; onPatch: (id: string, patch: Record<string, unknown>) => void }) {
+export function ReadingCard({ entry, accent, onPatch }: { entry: Entry; accent: string; onPatch: (id: string, patch: EntryPatch) => void }) {
   const m = parseMetaObj(entry);
   const articleEn = (m.article_en as string) || entry.body || "";
   const articleCn = (m.article_cn as string) || "";
@@ -478,10 +479,10 @@ export function ReadingCard({ entry, accent, onPatch }: { entry: Entry; accent: 
       </div>
 
       {mode === "word" && (
-        <WordDictation words={words} attempts={wordAtt} accent={accent} onSave={(a) => onPatch(entry.id, { wordAtt: [...wordAtt, a].slice(-3) })} />
+        <WordDictation words={words} attempts={wordAtt} accent={accent} onSave={(a) => onPatch(entry.id, appendAtt("wordAtt", a, 3))} />
       )}
       {mode === "article" && (
-        <ReadingDictation articleEn={articleEn} articleCn={articleCn} attempts={artAtt} accent={accent} onSave={(a) => onPatch(entry.id, { artAtt: [...artAtt, a].slice(-5) })} />
+        <ReadingDictation articleEn={articleEn} articleCn={articleCn} attempts={artAtt} accent={accent} onSave={(a) => onPatch(entry.id, appendAtt("artAtt", a, 5))} />
       )}
       <MyNote note={myNote} accent={accent} editing={noting} setEditing={setNoting} onSave={(v) => onPatch(entry.id, { myNote: v })} />
       {/* 精读文章也会进复习队列，所以同样画曲线 */}

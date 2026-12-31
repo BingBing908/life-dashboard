@@ -209,6 +209,7 @@ function NoteEditor({
         </Button>
       </div>
       <textarea
+        data-autosaved="1"
         key={note.id}
         defaultValue={note.body}
         autoFocus={!note.body}

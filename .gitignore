@@ -41,3 +41,4 @@ dist-ssr
 *备份*.json
 *backup*.json
 scripts/tmp-keys.txt
+.claude/worktrees/

@@ -62,6 +62,7 @@ export function MyNote({
       <div className="mt-3">
         <p className="mb-1 text-xs font-medium" style={{ color: accent }}>✎ 我的备注</p>
         <textarea
+          data-draft="1"
           autoFocus
           rows={3}
           value={draft}

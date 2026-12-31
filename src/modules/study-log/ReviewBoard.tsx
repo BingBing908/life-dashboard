@@ -162,6 +162,7 @@ function ReviewDictation({
           {sents[idx]}
         </p>
         <textarea
+          data-draft="1"
           value={fixText}
           onChange={(e) => { setFixText(e.target.value); setFixWrong(false); }}
           placeholder="照着上面这句，默写一遍……"
@@ -238,6 +239,7 @@ function ReviewDictation({
         </div>
       )}
       <textarea
+        data-draft="1"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="在这里默写（对着上面的提示，别看原文）……"

@@ -93,7 +93,8 @@ export function matchesDay(item: PlanItem, dayNum: number, date?: string): boole
 
 /** 给 days 追加一个「这天跳过」的排除日期（幂等） */
 export function withDateExcluded(days: string, date: string): string {
-  const [pat, exc] = days.split("!");
+  // 手打的全角「！」先换成半角，和 matchesDay 认的一致，否则新追加的排除不生效
+  const [pat, exc] = days.replace(/！/g, "!").split("!");
   const list = exc ? exc.split(",") : [];
   if (!list.includes(date)) list.push(date);
   return `${pat}!${list.join(",")}`;

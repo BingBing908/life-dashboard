@@ -110,17 +110,16 @@ export function judge(q: NceQ, answer: string): Verdict {
   const looseOf = (s: string) => s.replace(/\b([a-z]+)'s\b/g, "$1 is");
   const loose = looseOf(got);
   /**
-   * 填空题把整句写出来时，题面自己可能带着名词 's（`The kettle's ___.`），她写成
-   * `The kettle is boiling.` 也该对——所以**由题面拼出来的整句**两边都摊开再比。
-   * 只对拼出来的整句这么做（`q.a` 里原样的答案不摊）：答案本身是所有格（brother's）时，
-   * 不能让 `brother is` 混过去。
+   * ⚠️ 这里**不**把标准答案那一边的名词 's 摊成 is（2027-01-01 加过一天，又撤了）：
+   * 判题分不清 's 是所有格还是 is——`That's Tom's box.` 摊开就成了 `Tom is box`，
+   * 而第 11 课教的正是这个区别，实跑时 `It is my father is tie.` 被判成了对。
+   * 题面自带「名词 's ＝ is」的填空（`The kettle's ___.`）要接受整句写 is 的，
+   * 在那一题的 `a` 里显式加一条整句。
    */
-  const whole = q.t === "填空" ? list.filter((a) => !q.a.includes(a)) : [];
   const hit =
     list.find((a) => norm(a) === raw) ??
     list.find((a) => expand(a) === got) ??
-    (loose !== got ? list.find((a) => expand(a) === loose) : undefined) ??
-    whole.find((a) => looseOf(expand(a)) === loose);
+    (loose !== got ? list.find((a) => expand(a) === loose) : undefined);
   if (hit && ENDS_SHORT.test(raw)) return { ok: false, tip: "Yes 开头的短回答，结尾不能用缩写。" };
   if (hit) return { ok: true, tip: styleTip(answer, hit) };
   if (bad) return { ok: false, tip: bad[1] };

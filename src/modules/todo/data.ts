@@ -145,7 +145,8 @@ export const STALE_TODO_DAYS = 30;
  */
 export function isStaleTodo(t: Todo, today: string): boolean {
   if (t.done || t.source === "study") return false;
-  const touched = (t.updated_at ?? t.created_at ?? "").slice(0, 10);
+  // 按本地日期算（updated_at 是 UTC，直接切前 10 位会早一天）；updated_at 是空串时退回 created_at
+  const touched = localDateOf(t.updated_at || t.created_at);
   const last = t.due_date && t.due_date > touched ? t.due_date : touched;
   return last !== "" && last <= addDays(today, -STALE_TODO_DAYS);
 }

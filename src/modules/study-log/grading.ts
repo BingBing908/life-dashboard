@@ -84,8 +84,18 @@ export function splitSents(s: string): string[] {
 const APOS = /[‘’ʼ＇`´]/g;
 
 /** 归一成 token 序列：中文按字、英文按词，标点/空白/换行全丢掉 */
+//  · NFKC：中文输入法全角模式下打的 Ｈｅｌｌｏ 也认（原来整个被丢掉，整句判错）
+//  · 撇号只留**夹在字母数字中间**的（wasn't、o'clock）。当引号用的单引号（'Go.'、boys'）丢掉——
+//    否则原文带单引号对话时，她不打引号或者打成双引号就整句判错
 export const tokensOf = (s: string): string[] =>
-  (s || "").toLowerCase().replace(APOS, "'").match(/[一-鿿]|[a-z0-9']+/g) ?? [];
+  (s || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(APOS, "'")
+    // ⚠️ 不用「向后看」的写法 (?<!…)：旧一点的 iPad Safari 不认，整个页面会在加载时就报语法错
+    .replace(/(^|[^a-z0-9])'+/g, "$1 ")
+    .replace(/'+(?![a-z0-9])/g, " ")
+    .match(/[一-鿿]|[a-z0-9']+/g) ?? [];
 
 /** 一句是否默对：token 序列完全一致（中文按字序、英文按词序） */
 export function sentEq(ans: string, ref: string): boolean {

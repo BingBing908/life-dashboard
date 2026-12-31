@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Collapse } from "@/components/Collapse";
 import { cn } from "@/lib/utils";
 import { todayStr } from "@/lib/dates";
-import { type Entry } from "./data";
+import { type Entry, type EntryPatch } from "./data";
 import { type BoardCfg } from "./boardCfg";
 import { EntryDoc } from "./EntryDoc";
 import { ReadingCard } from "./Dictation";
@@ -80,7 +80,7 @@ export function LearningBoard({
   cfg: BoardCfg;
   entries: Entry[];
   onAdd: (kind: string, title: string, body: string) => void;
-  onPatch: (id: string, patch: Record<string, unknown>) => void;
+  onPatch: (id: string, patch: EntryPatch) => void;
 }) {
   const [adding, setAdding] = useState(false);
   return (
@@ -103,7 +103,7 @@ export function LearningBoard({
 }
 
 /** 英语板块：精读卡（ReadingCard）+ 其它（谚语等用 EntryDoc）；按日期折叠，今天展开 */
-export function EnglishBoard({ cfg, entries, onPatch }: { cfg: BoardCfg; entries: Entry[]; onPatch: (id: string, patch: Record<string, unknown>) => void }) {
+export function EnglishBoard({ cfg, entries, onPatch }: { cfg: BoardCfg; entries: Entry[]; onPatch: (id: string, patch: EntryPatch) => void }) {
   return (
     // 当天新加了内容才自己展开；平时让位给上面的新概念
     <Collapse

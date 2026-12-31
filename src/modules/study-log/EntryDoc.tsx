@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CARD, READ_BODY, READ_TITLE } from "@/lib/ui";
-import { type Entry } from "./data";
+import { type Entry, type EntryPatch } from "./data";
 import { ReviewTrack } from "./ReviewTrack";
 import { type ArtAtt, type Word, type WordAtt } from "./grading";
-import { entryDone, gradedByHomework, needsDictation } from "./entryState";
+import { appendAtt, entryDone, gradedByHomework, needsDictation } from "./entryState";
 import { MyNote, NoteButton } from "./MyNote";
 import { ArticleDictation, Blurred, WordBook, WordDictation } from "./Dictation";
 
@@ -72,7 +72,7 @@ export function RichText({
   );
 }
 
-export function EntryDoc({ entry, accent, onPatch }: { entry: Entry; accent: string; onPatch?: (id: string, patch: Record<string, unknown>) => void }) {
+export function EntryDoc({ entry, accent, onPatch }: { entry: Entry; accent: string; onPatch?: (id: string, patch: EntryPatch) => void }) {
   const [term, setTerm] = useState<string | null>(null);
   const [dict, setDict] = useState(false);
   const [noting, setNoting] = useState(false);
@@ -203,7 +203,7 @@ export function EntryDoc({ entry, accent, onPatch }: { entry: Entry; accent: str
           words={words}
           attempts={wordAtt}
           accent={accent}
-          onSave={(a) => onPatch(entry.id, { wordAtt: [...wordAtt, a].slice(-3) })}
+          onSave={(a) => onPatch(entry.id, appendAtt("wordAtt", a, 3))}
         />
       )}
       {/* 她的备注：紧跟正文（长文里也一眼能找到），编辑状态由顶部那枚按钮开 */}
@@ -237,7 +237,7 @@ export function EntryDoc({ entry, accent, onPatch }: { entry: Entry; accent: str
               article={dictTarget}
               attempts={artAtt}
               accent={accent}
-              onSave={(a) => onPatch!(entry.id, { artAtt: [...artAtt, a].slice(-3) })}
+              onSave={(a) => onPatch!(entry.id, appendAtt("artAtt", a, 3))}
             />
           )}
         </div>

@@ -211,13 +211,26 @@ export function isGraduated(e: Entry): boolean {
  * ⚠️ **还没复习过、且这类内容是后来才进队列的，锚点取「进队列那天」**（见 `ReviewKind.since`）。
  * 否则 10/26 给 PM 开复习，7 月学的第 1 课会立刻顶着「晚了 96 天」——她从没被要求
  * 复习过它，那个数字纯属系统倒打一耙。
+ *
+ * ⚠️ **recall 卡还没看过就没有锚点**（2027-01-01）：它考的是「看定义说名字」，正文一次没看过就考，
+ * 必然答错还记一次 fail。看过的，锚点不早于看完那天（`meta.doneOn`）——发了一个月才看的卡，
+ * 不该一看完就顶着「晚了 29 天」排到当天真正到期的前面。
+ * 这条判断放在这里而不是 `isDueToday`：到期日、逾期天数、「接下来几天」都从这里算，
+ * 只堵一个出口的话，队列里没有它、条目页却写着「到期，晚了 N 天」。
+ * （复习过的不受影响：早期有些条目没点过「看完」但一直在复习，走的是上面第一行。）
  */
 function anchorOf(e: Entry): string | null {
   const log = reviewDates(e);
   if (log.length) return log[log.length - 1];
   if (!e.entry_date) return null;
-  const since = reviewKindOf(e)?.since;
-  return since && since > e.entry_date ? since : e.entry_date;
+  const kind = reviewKindOf(e);
+  let anchor = kind?.since && kind.since > e.entry_date ? kind.since : e.entry_date;
+  if (kind?.mode === "recall") {
+    if (!entryDone(e)) return null;
+    const seen = metaObj(e).doneOn;
+    if (typeof seen === "string" && seen > anchor) anchor = seen;
+  }
+  return anchor;
 }
 
 /** 下一次该复习的日期；已毕业/无日期返回 null */
@@ -235,9 +248,7 @@ export function nextDue(e: Entry): string | null {
 export function isDueToday(e: Entry, today = todayStr()): boolean {
   if (!isReviewable(e)) return false;
   if (reviewDates(e).includes(today)) return false;
-  // recall 卡考的是「看定义说名字」。正文一次没看过就考，必然答错还记一次 fail——先看过再排。
-  // （复习过的照排：早期有些条目没点过「看完」但一直在复习）
-  if (reviewKindOf(e)?.mode === "recall" && !entryDone(e) && reviewDates(e).length === 0) return false;
+  // 没看过的 recall 卡不排：见 anchorOf（没有锚点 ⇒ nextDue 是 null）
   const due = nextDue(e);
   return !!due && due <= today;
 }
@@ -405,7 +416,7 @@ export function recallCard(e: Entry): { prompt: string; answer: string } | null 
   if (!answer || !raw) return null;
   // 连引号一起吃掉，否则会留下一对空引号「」把字数漏出去
   const prompt = raw
-    .replace(new RegExp(`[「『“"]?${escapeRe(answer)}[」』”"]?`, "g"), "____")
+    .replace(new RegExp(`[「『“"]?${escapeRe(answer)}[」』”"]?`, "gi"), "____")
     /**
      * ⚠️ 题面要**去掉行内标记**（2026-10-28）：body 里的 `**粗体**`／`!!红字!!`／`[[术语]]`
      * 是给 `RichText` 解析的，而 `ReviewQuiz` 用的是朴素 `<p>` ⇒ 不去掉就会原样显示成
@@ -421,6 +432,12 @@ export function recallCard(e: Entry): { prompt: string; answer: string } | null 
   return { prompt, answer };
 }
 
+/** 最近一次复习是不是答错了 */
+function lastFailed(e: Entry): boolean {
+  const log = reviewLog(e);
+  return log.length > 0 && !!log[log.length - 1].fail;
+}
+
 /** 成语里可能有正则元字符（虽然罕见），转义一下再拼进 RegExp */
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -434,8 +451,9 @@ function escapeRe(s: string): string {
 export function dueEntries(entries: Entry[], today = todayStr()): Entry[] {
   return entries
     .filter((e) => isDueToday(e, today))
-    .map((e) => ({ e, due: nextDue(e) ?? "" }))
-    .sort((a, b) => a.due.localeCompare(b.due) || (a.e.entry_date ?? "").localeCompare(b.e.entry_date ?? ""))
+    .map((e) => ({ e, due: nextDue(e) ?? "", again: lastFailed(e) ? 0 : 1 }))
+    // 上一次答错的排最前：页面上写的是「明天还会出现」，积压时按到期日排它会被挤到好几天以后
+    .sort((a, b) => a.again - b.again || a.due.localeCompare(b.due) || (a.e.entry_date ?? "").localeCompare(b.e.entry_date ?? ""))
     .map((x) => x.e);
 }
 

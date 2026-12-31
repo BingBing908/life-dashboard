@@ -159,6 +159,17 @@ export function todayStudySummary(entries: Entry[], today: string): string[] {
   });
 }
 
+/**
+ * 往 `meta.wordAtt`／`meta.artAtt` 这类「历次记录」数组里追加一条的补丁（函数形式，交给 `patchEntry`）。
+ * 在库里最新的那份上追加：别的设备刚默过的那一遍不会被这台设备上没刷新的旧页面顶掉。
+ */
+export function appendAtt(key: string, item: unknown, keep: number): (fresh: Entry) => Record<string, unknown> {
+  return (fresh) => {
+    const cur = parseMetaObj(fresh)[key];
+    return { [key]: [...(Array.isArray(cur) ? cur : []), item].slice(-keep) };
+  };
+}
+
 export function parseMetaObj(e: Entry): Record<string, unknown> {
   try {
     return e.meta ? JSON.parse(e.meta) : {};

@@ -134,7 +134,11 @@ export async function saveUnit(
   const merged: NceWork = { ans, ok: [...new Set([...oldOk, ...work.ok])], miss, mine, at: today };
   const next: Record<string, unknown> = { ...m, work: merged };
   let entryDate = rows[0]?.entry_date ?? null;
-  if (done && m.done !== true) {
+  // 「做完没有」按合并之后的算，不只信这一页：两台设备各做了一半时，这一页自己凑不齐，
+  // 并起来却已经全对了——只信这一页的话，这一组会永远卡在「全对但没做完」，后面的课也排不上来
+  const total = (Array.isArray(m.words) ? m.words.length : 0) + (Array.isArray(m.qs) ? m.qs.length : 0);
+  const allOk = total > 0 && new Set(merged.ok).size >= total;
+  if ((done || allOk) && m.done !== true) {
     next.done = true;
     next.doneOn = today;
     entryDate = today;

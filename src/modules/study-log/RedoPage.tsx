@@ -52,12 +52,15 @@ export function RedoPage({
 }: {
   a: Answer;
   done: boolean;
-  onSave: (text: string) => void;
+  /** 返回存上了没有：存上了才清草稿 */
+  onSave: (text: string) => Promise<boolean>;
   onAgain: () => void;
   onBack: () => void;
 }) {
   const [term, setTerm] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => readRedoDraft(a.entry.id));
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const cfg = BOARDS.find((b) => b.key === a.entry.board);
   const pal = cfg?.c ?? BLUE_MAIN;
   const last = a.redos.length > 0 ? a.redos[a.redos.length - 1] : null;
@@ -66,13 +69,21 @@ export function RedoPage({
   const label = "mb-1.5 text-xs font-medium";
   const body = cn("whitespace-pre-wrap text-foreground/90", READ_BODY);
 
-  function submit() {
+  /** ⚠️ 先存、存上了再清草稿：原来先清再存，没存上（这条被删了、写库出错）时写的那段就找不回来了 */
+  async function submit() {
     const v = draft.trim();
-    if (!v) return;
+    if (!v || saving) return;
+    setSaving(true);
+    setFailed(false);
+    const ok = await onSave(v).catch(() => false);
+    setSaving(false);
+    if (!ok) {
+      setFailed(true);
+      return;
+    }
     writeRedoDraft(a.entry.id, "");
     setDraft("");
     setTerm(null);
-    onSave(v);
   }
 
   const gloss =
@@ -162,13 +173,15 @@ export function RedoPage({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 onClick={submit}
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || saving}
                 className="rounded-md px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-40"
                 style={{ background: pal.accent }}
               >
                 写完了，对照
               </button>
-              <span className="text-xs text-muted-foreground">草稿自动存在这台设备上，刷新不丢</span>
+              <span className="text-xs text-muted-foreground">
+                {failed ? "没存上，写的字还在。刷新页面再试一次。" : "草稿自动存在这台设备上，刷新不丢"}
+              </span>
             </div>
           </div>
         </div>

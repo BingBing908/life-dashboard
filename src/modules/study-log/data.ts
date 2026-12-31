@@ -5,6 +5,9 @@ export type Board = "review" | "english" | "chinese" | "ai" | "history" | "finan
 
 /** 通用学习条目：一条 = 一篇文章 / 一条新闻 / 一本书 / 一部电影……
  *  内容由 Claude 在对话里生成后，Rosie 贴进 body（meta 存结构化附加信息 JSON） */
+/** 写回一条内容的补丁：直接给一份；或者给一个函数，等拿到库里最新的那一条再算（往数组里追加时用这种） */
+export type EntryPatch = Record<string, unknown> | ((fresh: Entry) => Record<string, unknown>);
+
 export interface Entry {
   id: string;
   board: Board;

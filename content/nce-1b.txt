@@ -416,6 +416,7 @@ can | /kæn/ | 能，会
 ~ Is :: 杯子可以数，cups 是几个。
 [填空] The kettle's ___.（水正在开，boil）
 = boiling
+= The kettle is boiling.
 [改写] You can find the kettle. → 改成一般疑问句
 = Can you find the kettle?
 [翻译] 快点！牛奶开了。（第二句用 The milk is…，正在开）

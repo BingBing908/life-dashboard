@@ -81,7 +81,8 @@ export function ReviewQuiz({
       b.length >= 2 &&
       (a.includes(b) || b.includes(a)) &&
       Math.min(a.length, b.length) / Math.max(a.length, b.length) >= 0.6;
-    const ok = a === b || near;
+    // a 为空＝她什么有效的字都没写（或答案本身只有符号）：不能算对
+    const ok = a.length > 0 && (a === b || near);
     const t = tries + 1;
     setTries(t);
     if (ok) {
@@ -166,6 +167,7 @@ export function ReviewQuiz({
         {prompt}
       </p>
       <input
+        data-draft="1"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}

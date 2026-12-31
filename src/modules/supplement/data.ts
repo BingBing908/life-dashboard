@@ -123,7 +123,10 @@ export async function setSuppTaken(
  * 所以凡是往这两张表写热量的地方都先过这里。空的、不是数的一律当「没填」。
  */
 function roundCal(v: number | null | undefined): number | null {
-  return v == null || !isFinite(v) ? null : Math.round(v);
+  if (v == null || !isFinite(v)) return null;
+  const n = Math.round(v);
+  // 超出 32 位整数的（手滑多按了几个零）同样会被云端拒掉、拖累整张表——当没填
+  return Math.abs(n) > 2147483647 ? null : n;
 }
 
 export type DrinkSubtype = "奶茶" | "果茶" | "酸奶";

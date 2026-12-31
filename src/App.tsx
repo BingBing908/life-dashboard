@@ -57,15 +57,24 @@ const NON_TEXT_INPUT = ["checkbox", "radio", "button", "submit", "reset", "range
 /**
  * 页面上有没有「写了还没提交」的草稿。显式提交的输入（三餐）在自己的根节点上打 `data-unsaved="1"`。
  * 光看焦点不够：她写完点一下空白处再切走，焦点已经不在框里了，重挂照样把字清掉。
+ *
+ * 另一种标法是直接在输入框上写 `data-draft="1"`（默写、复习、备注这些）：框里有字就算。
+ * 省得每个组件自己算「有没有字」。
  */
 function hasUnsaved(): boolean {
-  return document.querySelector('[data-unsaved="1"]') !== null;
+  if (document.querySelector('[data-unsaved="1"]') !== null) return true;
+  return Array.from(document.querySelectorAll("[data-draft]")).some(
+    (el) => (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) && el.value !== "",
+  );
 }
 
 function isTyping(): boolean {
   const el = document.activeElement;
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;
+  // 自己会存的框（备忘录：卸载时先把字存下去）不拦刷新。拦了的话光标停在里面就永远不刷，
+  // 别的设备改过的内容进不来，接着打的字还会把它整篇盖掉
+  if (el.dataset.autosaved === "1") return false;
   // 空的框里没有可丢的字（加完一条待办，焦点还留在那个已经清空的输入框里）——不算在写，
   // 否则只要她不点别处，页面就一直不刷新
   if (el instanceof HTMLTextAreaElement) return el.value !== "";
@@ -171,6 +180,7 @@ export default function App() {
       runSync().then((changed) => {
         noteChanged(changed);
         readFails();
+        settleResume();
       });
 
     /**
@@ -187,18 +197,39 @@ export default function App() {
      *
      * ⚠️ 判据用 `visibilitychange`，不能只靠 `focus`：手机上切 app / 锁屏解锁
      * 未必触发 window 的 focus，而 visibilitychange 是移动端唯一可靠的那个。
+     *
+     * ⚠️ **回来时已经有一轮在跑**（定时那轮、切走时推的那轮还没完）：这时 `runSync` 是「没跑就返回 false」，
+     * 拿它去 bump 等于按「没变化」处理，而真正在跑的那一轮拉到东西只记账、不刷新 ⇒ 页面旧到下一次回前台。
+     * 所以先挂个号（`pendingResume`），等那一轮跑完由它来刷。
+     * 顺带避免了 `visibilitychange` 和 `focus` 同时来时一秒内重挂两次。
      */
-    const onResume = () =>
-      runSync().then((changed) => {
+    let pendingResume = false;
+    const settleResume = () => {
+      if (!pendingResume || document.visibilityState !== "visible") return;
+      pendingResume = false;
+      bump(false);
+    };
+    const onResume = () => {
+      if (isSyncing()) {
+        pendingResume = true;
+        return;
+      }
+      void runSync().then((changed) => {
         readFails();
         bump(changed);
+        settleResume();
       });
+    };
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") onResume();
       // 切走的那一刻再推一次：手机会冻结/回收后台页面，不趁现在推就得等下次打开。
       // 这一轮顺带拉到的变化同样要记账，否则回来时那一轮「没有变化」，页面还是旧的
-      else void runSync().then(noteChanged);
+      else
+        void runSync().then((changed) => {
+          noteChanged(changed);
+          settleResume();
+        });
     };
 
     // 网回来了马上同步一轮（不 bump，她可能正在打字）；网断了马上让横幅说出来
