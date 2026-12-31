@@ -108,8 +108,18 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
       ? columns.filter((c) => c.id === source.itemCol || c.id === activeCol)
       : columns;
 
+  /**
+   * 读出来的时候名字就对上自动行的那些行。标签格锁不锁看它，不看当前打的字：
+   * 否则新加一行想填「工作复盘」，输入法刚上屏「工作」两个字，这格就变成只读、再也改不了。
+   */
+  const [lockedIds, setLockedIds] = useState<Set<string>>(new Set());
   useEffect(() => {
-    listRows(table.id).then(setRows);
+    listRows(table.id).then((rs) => {
+      setRows(rs);
+      setLockedIds(
+        new Set(source ? rs.filter((r) => source.autoItems.includes(String(r.data[source.itemCol] ?? ""))).map((r) => r.id) : []),
+      );
+    });
   }, [table.id]);
 
   useEffect(() => {
@@ -119,7 +129,13 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
     }
     // 取消标志（同 MonthView）：连点 ◀ 时先发的查询可能后到，不拦的话表头是第 3 周、格子里却是第 4 周的数
     let off = false;
-    source.compute(weekDatesOf(weekMon)).then((a) => !off && setAuto(a)).catch(() => {});
+    source
+      .compute(weekDatesOf(weekMon))
+      .then((a) => !off && setAuto(a))
+      .catch(() => {
+        // 算不出来就清空，别让上一周的数挂在这一周的表头下面
+        if (!off) setAuto({});
+      });
     return () => {
       off = true;
     };
@@ -355,7 +371,7 @@ export function TableDetail({ table, onBack, onColumnsChange, sub, onSub }: Prop
                   const autoRow = !!source && !!label && source.autoItems.includes(label);
                   const isAuto = autoRow && !!source && source.dayCols.includes(col.id);
                   // 自动行靠名字对上 autoItems：多打一个字整行就不再自动填。所以它的标签格只读（手填行照旧能改）
-                  const lockedLabel = autoRow && !!source && col.id === source.itemCol;
+                  const lockedLabel = autoRow && lockedIds.has(row.id) && !!source && col.id === source.itemCol;
                   return (
                     // 长内容换行而不是把整列撑宽（否则一格长文本挤扁其余六天）。
                     // h-px 是让子元素 h-full 生效的老招：表格 h-full 摊高度后，td 的

@@ -166,7 +166,8 @@ export function domainTimeLabel(d: Domain, list: PlanItem[]): string {
  * 起点取今天这个域里最早的那条的开始时间；域里没有带钟点的条目就用域自己的 `start`
  * （`DOMAINS` 里每个 plan 域的 `start` 都落在它自己的窗口里——**新加域时保持这一点**）。
  * 所以写出来的时段一定被同一个域收回来。
- * 算不出结束时间（域里今天没有带钟点的条目）时只写开始时间，不编一个结束。
+ * **只写开始时间，不写结束**：归域只看开始时间，够用；写成「域的起–止」的话，
+ * 日程周历会把这条横跨整段的临时项和前后的块焊成一个大块，盖住中间的骨架。
  */
 export function domainSlot(d: Domain, list: PlanItem[]): string {
   let from = Infinity;
@@ -175,9 +176,7 @@ export function domainSlot(d: Domain, list: PlanItem[]): string {
     if (v > 0) from = Math.min(from, v);
   }
   if (from === Infinity) from = d.start;
-  const to = domainEndMin(d, list);
-  const f = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-  return to > from ? `${f(from)}–${f(to)}` : f(from);
+  return `${String(Math.floor(from / 60)).padStart(2, "0")}:${String(from % 60).padStart(2, "0")}`;
 }
 
 /**

@@ -42,14 +42,17 @@ export async function listTables(): Promise<MiniTable[]> {
     "SELECT id, name, columns FROM mini_tables WHERE deleted_at IS NULL ORDER BY created_at",
   );
   // ⚠️ 一行一行地解析、坏的跳过（2027-01-01）：原来是整批 map，任何一张表的 columns 不是合法 JSON，
-  //    整个小表格页就是空的（云端谁都能写，这一列坏掉不是不可能）。columns 解析出来不是数组的当成没有列。
+  //    整个小表格页就是空的（云端谁都能写，这一列坏掉不是不可能）。columns 解析出来不是数组的也跳过——
+  //    当成「没有列」显示出来的话，她点一下「加一列」就把原来的列定义整个盖掉了。
   const out: MiniTable[] = [];
   for (const r of rows) {
     try {
       const cols: unknown = JSON.parse(r.columns);
-      const columns = Array.isArray(cols)
-        ? cols.filter((c): c is MiniColumn => !!c && typeof c === "object")
-        : [];
+      if (!Array.isArray(cols)) {
+        console.warn(`[mini-table] 表 ${r.id} 的 columns 不是列表，先跳过`);
+        continue;
+      }
+      const columns = cols.filter((c): c is MiniColumn => !!c && typeof c === "object");
       out.push({ id: r.id, name: r.name, columns });
     } catch {
       console.warn(`[mini-table] 表 ${r.id} 的 columns 读不出来，先跳过`);

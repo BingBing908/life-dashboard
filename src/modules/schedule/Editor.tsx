@@ -9,6 +9,7 @@ import {
   createItem,
   editItemFrom,
   isEnded,
+  moveMarksTo,
   retireOrDeleteItem,
   spanFrom,
   updateItemSlot,
@@ -79,8 +80,9 @@ function ItemRow({
   /** 周历当前画的那一周的周一：「仅这一天」指的是**她看着的那一周**里的那天，不一定是本周 */
   weekStart: string;
   /** swap＝这次保存把 [旧 id] 换成了 [新 id]（历史条目拆行）。页面要把选中的 id 跟着换掉，
-   *  否则编辑区还指着旧行：字是新的、对照的是旧的，「保存」一直亮着。 */
-  onChanged: (swap?: [string, string]) => void;
+   *  否则编辑区还指着旧行：字是新的、对照的是旧的，「保存」一直亮着。
+   *  新 id 给 null＝这一条从选中里拿掉（删掉了某个周几之后，没有哪一行还管着它）。 */
+  onChanged: (swap?: [string, string | null]) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState(item.title);
@@ -112,24 +114,38 @@ function ItemRow({
     const newDays = dayMode ? (once ? `@${dayDate}` : String(day)) : days.trim() || "*";
     /** 单次条目只活那一天（原来 valid_from 一律是今天，回头改本周已过的某一天，那格就整个消失了） */
     const span = dayMode && once ? { valid_from: dayDate, valid_to: dayDate } : spanFrom(item, today);
-    let swap: [string, string] | undefined;
+    let swap: [string, string | null] | undefined;
+    /** 拆出去的那一条照抄原条目的说明、链接和经期规则 */
+    const copy = {
+      track: item.track,
+      days: newDays,
+      time_slot: slot.trim() || null,
+      title: first,
+      url: item.url,
+      detail: item.detail,
+      period_action: item.period_action,
+      period_title: item.period_title,
+      period_detail: item.period_detail,
+      ...span,
+    };
     setSaving(true);
     try {
       if (dayMode && once) {
         // 单次修改：原条目这个日期跳过（只影响那一个日期，历史安全），这天的内容单独成 @日期 条目
         await updateItemSlot(item.id, item.time_slot ?? "", withDateExcluded(item.days, dayDate!));
-        await createItem(
-          { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url, detail: item.detail, ...span },
-          item.sort_order,
-        );
+        const made = await createItem(copy, item.sort_order);
+        await moveMarksTo(item.id, made, dayDate!);
+        // ⚠️ 选中换到**新建的那条**：不换的话编辑区还是原条目（它只多了个 !日期），
+        // 「保存」一直亮着，她再按一次就多出一条一样的
+        swap = [item.id, made.id];
       } else if (multi) {
         // 只改这个周几（今天起以后每周都变）：原条目今天起去掉这个周几（历史封存），它单独成条
-        const nid = await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, today);
-        if (nid !== item.id) swap = [item.id, nid];
-        await createItem(
-          { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url, detail: item.detail, ...span },
-          item.sort_order,
-        );
+        await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, today);
+        const made = await createItem(copy, item.sort_order);
+        await moveMarksTo(item.id, made, today);
+        // ⚠️ 换到新建的这条，不是 editItemFrom 返回的那条——那条管的是剩下的几天，
+        // 编辑区留在它上面的话，她接着改、接着删，动的就是别的周几
+        swap = [item.id, made.id];
       } else if (first !== item.title || slot !== (item.time_slot ?? "") || days !== item.days) {
         // 整条编辑＝只改今天及以后（她的铁律：过去的学习痕迹不动）——历史条目自动封存+另起新行
         const nid = await editItemFrom(item, { title: first, time_slot: slot.trim() || null, days: days.trim() || "*" }, today);
@@ -161,8 +177,10 @@ function ItemRow({
       return;
     } else if (multi) {
       // 只删这个周几＝今天起摘掉（历史封存），其他天不动
-      const nid = await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, todayStr());
-      onChanged(nid !== item.id ? [item.id, nid] : undefined);
+      await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, todayStr());
+      // 这个周几已经没有条目了：从选中里拿掉。别换到「剩下几天」的那一行上——
+      // 再点一次垃圾桶删掉的就是别的周几
+      onChanged([item.id, null]);
       return;
     } else {
       // 整条删除＝只删今天及以后：历史条目封存（过去照常显示），今天才建的才真删
@@ -373,6 +391,8 @@ function AddForm({
 function BlockAdd({ template, onChanged }: { template: PlanItem; onChanged: () => void }) {
   const [title, setTitle] = useState("");
   const [slot, setSlot] = useState("");
+  // 这一块已经换成新的安排了（本周已过的那几列）：不往里加——加进去的会按旧时段从今天起一直排下去
+  if (isEnded(template, todayStr())) return null;
   const add = async () => {
     const lines = title.split("\n").map((s) => s.trim()).filter(Boolean);
     if (lines.length === 0) return;
@@ -447,7 +467,7 @@ export function EditorPanel({
   weekStart: string;
   /** null＝编辑整条（一周同款一起变）；1..7＝只改那一天（拆分模式） */
   day: number | null;
-  onChanged: (swap?: [string, string]) => void;
+  onChanged: (swap?: [string, string | null]) => void;
   onClose: () => void;
 }) {
   if (!selected || selected.length === 0) return null;

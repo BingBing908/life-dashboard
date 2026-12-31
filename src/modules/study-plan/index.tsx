@@ -498,7 +498,11 @@ function Page() {
     const track = d.tracks?.[0];
     if (!track) return;
     const order = Math.max(0, ...items.map((i) => i.sort_order)) + 1;
-    const item = await createItem({ track, days: `@${today}`, time_slot: domainSlot(d, todays), title }, order);
+    // 只活今天（valid_to 也写今天）：不写的话隔天再碰它，会拆出一条永远排不上的死行
+    const item = await createItem(
+      { track, days: `@${today}`, time_slot: domainSlot(d, todays), title, valid_from: today, valid_to: today },
+      order,
+    );
     setItems((its) => [...its, item]);
   }
 
@@ -515,8 +519,14 @@ function Page() {
   const rawOf = (item: PlanItem): PlanItem => items.find((x) => x.id === item.id) ?? item;
 
   /** 编辑后整表现查——editItemFrom 会给历史条目封存+另起新行（id 变了），本地打补丁跟不上 */
+  /** ⚠️ 今天的勾和笔记也一起重读：拆行时它们跟到了新 id 上，页面还按旧 id 记着的话，
+   *  这条会当场变回「没做」、笔记框变空——她在空框里再打字，就把刚迁过去的那条笔记盖掉了 */
   async function refreshItems() {
-    setItems(await listItems());
+    const [its, cm, nm] = await Promise.all([listItems(), listCheckStatus(today), listNotes(today)]);
+    setItems(its);
+    setCheckMap(cm);
+    setNotes(Object.fromEntries(nm));
+    setWeekChecks((prev) => (today in prev ? { ...prev, [today]: cm } : prev));
   }
 
   /** 所有编辑走 editItemFrom（2026-09-20 铁律「默认变更只变当天以及以后」）：

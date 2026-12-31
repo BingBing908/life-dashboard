@@ -74,6 +74,9 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
   「从今天起换做法」⇒ 拆行；「这个格子本来就填错了」⇒ **原地 PATCH 原 id**（打卡一条不丢）。
   - `editItemFrom` **返回从那天起管这件事的那一行的 id**（拆了行就是新 id）：调用方手里还攥着旧 id 的要跟着换。
     新行的 `valid_to` 跟旧行一样；已经结束的旧行（`isEnded`）不会再拆出新行。
+    它和 `retireOrDeleteItem` 都是**排队执行、进来先按 id 重读这一行**再判断（页面手里的对象可能是旧的：连点、同步没刷新视图）；
+    先插新行再封旧行；今天起的勾和笔记按「新行那天还排不排」逐条跟过去。**这两个函数在浏览器里用内存库实跑过，改它们之前先看 `private/规矩详解.md` 搜「实跑」。**
+  - 日程页「只改周 X」「仅这一天」是新建一条来管那一天：建完要 `moveMarksTo` 把那天的勾挪过去，**选中换到新建的那条**（不是 `editItemFrom` 返回的那条）。
   - ⚠️ **从一个条目拆出去的副本（拆周几、一行拆多行、往块里加一条）必须带 `...spanFrom(原条目, 今天)`**，
     否则副本没有结束日，会穿过后面几档作息、和它们并排出现。「仅这一天」的条目 `valid_from`＝`valid_to`＝那一天。
 - **改表结构四处同步**：`lib.rs` 加迁移 + `schema.ts` 的 `SCHEMA_SQL` + `schema.ts` 的 `BROWSER_MIGRATIONS`
@@ -241,8 +244,12 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - Supabase 项目 `mqzvjrhfvjjuanjkwfsw`，**隐私档位 A**：无登录、anon key + 宽松 RLS（她 2026-07-20 拍板）。anon key 本就是放前端的公开值。
 - `runSync()`：逐表本地↔云全量双向合并，`updated_at` 最后写入胜出，`deleted_at` 当普通字段同步。首次进入先同步再渲染，之后聚焦 + 每 30s 同步。
   - ⚠️ **刷新视图只走 `App.tsx` 的 `bump`**：后台那几轮拉到变化只记一笔 `oweRefresh`，回前台时一起还；**她正停在有字的输入框里就不刷**（重挂会清掉没提交的字）。别在别处直接加 `syncTick`。
+    **显式提交的草稿（三餐）有没提交的字时，在自己的根节点上打 `data-unsaved="1"`**，`bump` 见到它也不刷。新加「写了要点提交」的输入照这个做。
   - ⚠️ **写回 `meta` 一律「先从库里重读、在它上面合并」**（日日学 `patchEntry`、书架 `saveShelfPatch`、台账 `editProject`、代码题 `saveWork`）；往数组里追加的补丁用**函数形式** `patchEntry(id, (fresh) => …)`。拿页面上的旧 meta 整份写回＝盖掉别的设备和我刚写的东西。
-  - 当前页面外面包着 `ErrorBoundary`（只接渲染阶段的错，侧栏在外面）。`runSync` 没跑就返回（断网／正在跑）时 `lastRunSkipped()` 为真——备份恢复靠它判「没同步上」。
+  - 当前页面外面包着 `ErrorBoundary`（只接渲染阶段的错，侧栏在外面）。
+  - `runSync` 断网或已有一轮在跑时是「没跑就返回 false」，和「跑完没变化」长得一样。要分清的地方（备份恢复的 `settle`）**在调用之前自己判**
+    （`navigator.onLine`、`isSyncing()`），别读全局的 `lastRunSkipped()`——定时同步会把它改掉。
+  - 本地库落盘有 300ms 防抖；**页面已经看不见时（切后台、关页面）立刻落盘**（`db.ts` 的 `schedulePersist`），各模块在 `pagehide` 里补存的字才真的存得下来。
 - ⚠️ **开发模式默认不联云**（防测试数据污染生产）；dev 里要联云手动 `localStorage.setItem('pwt-sync-on','1')`。
 - **我可以直接 curl 读写云**（`…/rest/v1/<表>`）。⚠️ 批量 DELETE 会被安全分类器拦 ⇒ 让她在 Supabase SQL Editor 跑。
 - **铁律：个人 API Key 绝不进 GitHub，也不建议「加密后提交」**。需要时由她在运行时填进自己浏览器的 localStorage；要 App 自动调模型的正解是服务端代理（二期）。

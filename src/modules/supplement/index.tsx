@@ -215,7 +215,7 @@ function Page() {
     if (calDraft === null) return;
     const n = Math.round(Number(calDraft));
     setCalDraft(null);
-    if (!(n > 0) || n === calTarget) return;
+    if (!(n > 0) || !isFinite(n) || n === calTarget) return;
     setCalTargetState(n);
     void setCalTarget(n);
   }
@@ -259,7 +259,7 @@ function Page() {
           kcal
         </label>
         <span className="ml-auto text-sm">
-          {dinnerLogged ? (dinnerAllow < 0 ? "今天已经" : "今天还剩") : "晚餐还能吃"}{" "}
+          {dinnerAllow < 0 ? "今天已经" : dinnerLogged ? "今天还剩" : "晚餐还能吃"}{" "}
           <b className={cn("font-medium", dinnerAllow < 0 ? "text-red-600" : "text-emerald-600")}>
             {dinnerAllow < 0 ? `超 ${-dinnerAllow}` : dinnerAllow}
           </b>{" "}

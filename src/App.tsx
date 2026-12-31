@@ -54,6 +54,14 @@ const NON_TEXT_INPUT = ["checkbox", "radio", "button", "submit", "reset", "range
  * 她是不是正停在某个能打字的框里。
  * ⚠️ 窗口切走再切回来，`document.activeElement` 还是原来那个框——所以「回到前台」不等于「没在写」。
  */
+/**
+ * 页面上有没有「写了还没提交」的草稿。显式提交的输入（三餐）在自己的根节点上打 `data-unsaved="1"`。
+ * 光看焦点不够：她写完点一下空白处再切走，焦点已经不在框里了，重挂照样把字清掉。
+ */
+function hasUnsaved(): boolean {
+  return document.querySelector('[data-unsaved="1"]') !== null;
+}
+
 function isTyping(): boolean {
   const el = document.activeElement;
   if (!(el instanceof HTMLElement)) return false;
@@ -116,7 +124,7 @@ export default function App() {
      */
     const bump = (changed: boolean) => {
       if (changed) oweRefresh.current = true;
-      if (!alive || !oweRefresh.current || isTyping()) return;
+      if (!alive || !oweRefresh.current || isTyping() || hasUnsaved()) return;
       oweRefresh.current = false;
       setSyncTick((t) => t + 1);
     };

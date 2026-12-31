@@ -61,8 +61,8 @@ const EMPTY: ProjectMeta = {
   decisions: [], logs: [], canExplain: false, canChange: false, touchedOn: "",
 };
 
-/** meta 里该是字符串的字段：不是字符串（null、数字、缺了）一律当空串 */
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
+/** meta 里该是字符串的字段：数字转成字（否则下一次保存会把它写成空的），其余不是字符串的（null、缺了）当空串 */
+const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 
 /**
  * ⚠️ 读 meta 只走这里，而且**每个字段都在这里摆正**（2027-01-01）：云端谁都能写，

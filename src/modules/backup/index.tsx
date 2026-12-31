@@ -187,7 +187,7 @@ function RestoreCard({ unsynced, onRecheck }: { unsynced: number | null; onReche
 
   async function undo() {
     if (!outcome || kept.busy) return;
-    put({ busy: "正在撤销…" });
+    put({ err: "", busy: "正在撤销…" });
     try {
       const r = await undoRestore(outcome.undo);
       put({ outcome: null, undone: `撤销了 ${r.done} 条。${r.skipped ? `有 ${r.skipped} 条在恢复之后又改过，没动。` : ""}` });
@@ -261,7 +261,7 @@ function RestoreCard({ unsynced, onRecheck }: { unsynced: number | null; onReche
                 恢复勾选的 {picked.size} 条
               </Button>
             )}
-            <Button variant="ghost" disabled={!!busy} onClick={() => put({ plan: null, picked: new Set() })}>
+            <Button variant="ghost" disabled={!!busy} onClick={() => put({ plan: null, picked: new Set(), err: "" })}>
               不恢复了
             </Button>
           </div>

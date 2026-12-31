@@ -82,9 +82,19 @@ async function loadBrowserDb(): Promise<DbClient> {
       console.error("[db] 本地保存失败——这次改动没存住：", e);
     }
   }
+  /** 页面正在被切走（pagehide 之后、pageshow 之前）。这期间的写入不能再等防抖 */
+  let leaving = false;
   function schedulePersist() {
     pendingSave = true;
     if (saveTimer) clearTimeout(saveTimer);
+    // ⚠️ 页面已经看不见了就立刻落盘（2027-01-01）：各模块自己也会在「切走的那一刻」补存一次
+    // （备忘录没存完的草稿），它们的监听排在下面那个 flushPersist 之后——那次写入如果再排 300ms，
+    // 页面一冻结定时器就不会再跑，字只进了内存。
+    if (leaving || (typeof document !== "undefined" && document.visibilityState === "hidden")) {
+      saveTimer = null;
+      persistNow();
+      return;
+    }
     saveTimer = setTimeout(persistNow, 300);
   }
 
@@ -101,7 +111,14 @@ async function loadBrowserDb(): Promise<DbClient> {
     }
     persistNow();
   };
-  window.addEventListener("pagehide", flushPersist);
+  window.addEventListener("pagehide", () => {
+    leaving = true;
+    flushPersist();
+  });
+  // 页面可能从后退缓存里原样回来：不复位的话之后每次写入都整库落盘
+  window.addEventListener("pageshow", () => {
+    leaving = false;
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushPersist();
   });

@@ -174,7 +174,10 @@ export function MealRow({
     setContent(c);
     setCal(k);
     // 归一之后其实没变（只多打了个空格之类）⇒ 不用写
-    if (c === saved.content && k === saved.calories) return;
+    if (c === saved.content && k === saved.calories) {
+      setFailed(false);
+      return;
+    }
     setSaving(true);
     setFailed(false);
     try {
@@ -189,7 +192,9 @@ export function MealRow({
   return (
     // flex-1：这一栏多出来的高度分给三餐（2026-07-29 Rosie 要求），而且是分给
     // **填写框本身**（下面 textarea 也 flex-1），不是让框空一块——踩过那个坑
-    <div className={cn("flex flex-1 flex-col", SUBCARD)}>
+    // data-unsaved：有没提交的字时打个记号，App 在「同步拉到新数据要重挂页面」之前会看它——
+    // 她常常写完三餐先不点提交、切出去问热量，回来时页面一重挂这几格就空了
+    <div className={cn("flex flex-1 flex-col", SUBCARD)} data-unsaved={dirty ? "1" : undefined}>
       <p className="font-medium">{meal.label}</p>
       <p className="mt-0.5 text-sm text-muted-foreground">
         <span className="mr-1">🍳 自己做</span>
@@ -240,12 +245,13 @@ export function MealRow({
               !dirty
                 ? "没有未提交的改动"
                 : failed
-                  ? "刚才没写进库，这一餐还没存上"
+                  ? "刚才没写进库，这一餐还没存上，再点一次"
                   : "把这一餐写进库（也会同步到小表格周表）"
             }
           >
             {/* 没写进去就直接在按钮上说（不另加一块，这一行已经很挤）；写成功之前不显示「已保存」 */}
-            {dirty ? (failed ? "没存上，再点一次" : "确认提交") : empty ? "还没填" : "已保存 ✓"}
+            {/* 文案不能比「确认提交」长：这一行在 1024 宽时已经贴边，多几个字就溢出 */}
+            {dirty ? (failed ? "没存上" : "确认提交") : empty ? "还没填" : "已保存 ✓"}
           </Button>
         </div>
       </div>

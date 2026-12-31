@@ -153,9 +153,18 @@ function Page() {
   // 保存/删除/新增后只刷数据、不收面板——她要一口气改完一块里的好几项再点 X
   // swap＝历史条目拆行后 id 换了：选中的 id 跟着换，编辑区才会指向新的那一行（见 Editor 的 ItemRow）
   const onChanged = useCallback(
-    (swap?: [string, string]) => {
-      if (swap) setSelected((s) => (s ? { ...s, ids: s.ids.map((id) => (id === swap[0] ? swap[1] : id)) } : s));
-      reload().catch(() => setLoadFailed(true));
+    (swap?: [string, string | null]) => {
+      // 先重读、再换选中的 id：新行要先进了列表，编辑区才接得上（反过来会先空一下，正在打的字就丢了）
+      reload()
+        .then(() => setLoadFailed(false))
+        .catch(() => setLoadFailed(true))
+        .finally(() => {
+          if (!swap) return;
+          const [from, to] = swap;
+          setSelected((s) =>
+            s ? { ...s, ids: s.ids.flatMap((id) => (id !== from ? [id] : to ? [to] : [])) } : s,
+          );
+        });
     },
     [reload],
   );

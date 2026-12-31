@@ -287,6 +287,10 @@ export async function createItem(
     /** 不给＝今天起、不设结束。从别的条目拆出来的副本传 `spanFrom(原条目, 今天)` */
     valid_from?: string | null;
     valid_to?: string | null;
+    /** 经期规则。从别的条目拆出来的副本要带上原条目的，否则「经期不做」的条目拆出来的那天经期照样出现 */
+    period_action?: string | null;
+    period_title?: string | null;
+    period_detail?: string | null;
   },
   sortOrder: number,
 ): Promise<PlanItem> {
@@ -296,9 +300,9 @@ export async function createItem(
   const validFrom = fields.valid_from ?? todayStr();
   const validTo = fields.valid_to ?? null;
   await db.execute(
-    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [f.id, fields.track, fields.days, fields.time_slot, fields.title, fields.detail ?? null, fields.url ?? null, sortOrder, validFrom, validTo, f.created_at, f.updated_at, f.device_id],
+    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+    [f.id, fields.track, fields.days, fields.time_slot ?? null, fields.title, fields.detail ?? null, fields.url ?? null, fields.period_action ?? null, fields.period_title ?? null, fields.period_detail ?? null, sortOrder, validFrom, validTo, f.created_at, f.updated_at, f.device_id],
   );
   return {
     id: f.id,
@@ -308,13 +312,30 @@ export async function createItem(
     title: fields.title,
     detail: fields.detail ?? null,
     url: fields.url ?? null,
-    period_action: null,
-    period_title: null,
-    period_detail: null,
+    period_action: fields.period_action ?? null,
+    period_title: fields.period_title ?? null,
+    period_detail: fields.period_detail ?? null,
     sort_order: sortOrder,
     valid_from: validFrom,
     valid_to: validTo,
   };
+}
+
+const ITEM_COLS =
+  "id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to";
+
+async function readItem(id: string): Promise<PlanItem | null> {
+  const db = await getDb();
+  const rows = await db.select<PlanItem[]>(`SELECT ${ITEM_COLS} FROM plan_items WHERE id = $1 AND deleted_at IS NULL`, [id]);
+  return rows[0] ?? null;
+}
+
+/** 改生效区间的操作一个一个来（同 projects 的 editProject：排队 + 每次重读） */
+let editChain: Promise<unknown> = Promise.resolve();
+function queued<T>(fn: () => Promise<T>): Promise<T> {
+  const run = editChain.then(fn);
+  editChain = run.catch(() => undefined);
+  return run;
 }
 
 /** 只改「fromDate 起」（2026-09-20 Rosie 铁律「默认变更只变当天以及以后，不改之前的——
@@ -332,54 +353,60 @@ export async function createItem(
  *    改一句说明，今天这条就变回没做。
  *
  * 返回「从 fromDate 起管这件事的那一行」的 id：没拆行就是原 id，拆了就是新行的。 */
-export async function editItemFrom(
+export function editItemFrom(
   item: PlanItem,
   changes: Partial<Pick<PlanItem, "title" | "time_slot" | "days" | "detail" | "url">>,
   fromDate: string,
 ): Promise<string> {
-  if (isEnded(item, fromDate)) return item.id;
-  const db = await getDb();
-  const merged = { ...item, ...changes };
-  const historic = !item.valid_from || item.valid_from < fromDate;
-  if (!historic) {
+  return queued(async () => {
+    const cur = await readItem(item.id);
+    if (!cur || isEnded(cur, fromDate)) return item.id;
+    const db = await getDb();
+    const merged = { ...cur, ...changes };
+    const historic = !cur.valid_from || cur.valid_from < fromDate;
+    if (!historic) {
+      await db.execute(
+        "UPDATE plan_items SET title = $1, time_slot = $2, days = $3, detail = $4, url = $5, updated_at = $6 WHERE id = $7",
+        [merged.title, merged.time_slot ?? null, merged.days, merged.detail ?? null, merged.url ?? null, nowIso(), cur.id],
+      );
+      return cur.id;
+    }
+    const f = newRecordFields();
     await db.execute(
-      "UPDATE plan_items SET title = $1, time_slot = $2, days = $3, detail = $4, url = $5, updated_at = $6 WHERE id = $7",
-      [merged.title, merged.time_slot, merged.days, merged.detail, merged.url, nowIso(), item.id],
+      `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+      [f.id, merged.track, merged.days, merged.time_slot ?? null, merged.title, merged.detail ?? null, merged.url ?? null, cur.period_action ?? null, cur.period_title ?? null, cur.period_detail ?? null, cur.sort_order, fromDate, cur.valid_to ?? null, f.created_at, f.updated_at, f.device_id],
     );
-    return item.id;
-  }
-  await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [
-    addDays(fromDate, -1),
-    nowIso(),
-    item.id,
-  ]);
-  const f = newRecordFields();
-  await db.execute(
-    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-    [f.id, merged.track, merged.days, merged.time_slot, merged.title, merged.detail, merged.url, item.period_action, item.period_title, item.period_detail, item.sort_order, fromDate, item.valid_to, f.created_at, f.updated_at, f.device_id],
-  );
-  if (merged.days === item.days) {
+    await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [addDays(fromDate, -1), nowIso(), cur.id]);
+    const next: PlanItem = { ...merged, id: f.id, valid_from: fromDate, valid_to: cur.valid_to ?? null };
     const ts = nowIso();
     for (const table of ["plan_checks", "plan_notes"]) {
-      await db.execute(`UPDATE ${table} SET item_id = $1, updated_at = $2 WHERE item_id = $3 AND date >= $4`, [f.id, ts, item.id, fromDate]);
+      const rows = await db.select<{ id: string; date: string }[]>(
+        `SELECT id, date FROM ${table} WHERE item_id = $1 AND date >= $2`,
+        [cur.id, fromDate],
+      );
+      for (const r of rows) {
+        if (!matchesDay(next, dayNumOf(r.date), r.date)) continue;
+        await db.execute(`UPDATE ${table} SET item_id = $1, updated_at = $2 WHERE id = $3`, [f.id, ts, r.id]);
+      }
     }
-  }
-  return f.id;
+    return f.id;
+  });
 }
 
 /** 删除同样只删「fromDate 起」：历史条目封存（过去照常显示），今天才建的才真软删 */
-export async function retireOrDeleteItem(item: PlanItem, fromDate: string): Promise<void> {
-  if (item.valid_from && item.valid_from >= fromDate) {
-    await deleteItem(item.id);
-    return;
-  }
-  const db = await getDb();
-  await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [
-    addDays(fromDate, -1),
-    nowIso(),
-    item.id,
-  ]);
+export function retireOrDeleteItem(item: PlanItem, fromDate: string): Promise<void> {
+  return queued(async () => {
+    const cur = await readItem(item.id);
+    // 已经结束的行没有「以后」可删。原来会把它的 valid_to 往后推到昨天，和后面几档重叠
+    if (!cur || isEnded(cur, fromDate)) return;
+    if (cur.valid_from && cur.valid_from >= fromDate) {
+      await deleteItem(cur.id);
+      return;
+    }
+    const db = await getDb();
+    await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [addDays(fromDate, -1), nowIso(), cur.id]);
+  });
 }
 
 /** 经期开关是否打开 */
@@ -428,11 +455,34 @@ export function applyPeriod(item: PlanItem, periodOn: boolean): PlanItem | null 
  */
 export async function excludeItemDate(item: PlanItem, date: string): Promise<void> {
   const db = await getDb();
+  // 在库里现在的 days 上追加，不拿页面上那份：页面手里的可能是旧的，
+  // 先后排除两天时第二次会把第一次的排除盖掉
+  const cur = await readItem(item.id);
   await db.execute("UPDATE plan_items SET days = $1, updated_at = $2 WHERE id = $3", [
-    withDateExcluded(item.days, date),
+    withDateExcluded(cur?.days ?? item.days, date),
     nowIso(),
     item.id,
   ]);
+}
+
+/**
+ * 把 `fromId` 上从 `fromDate` 起的打勾和笔记，挪到 `to` 这一条上——只挪 `to` 在那天确实排着的。
+ * 日程页「只改周 X」「仅这一天」用：那一天改由新建的条目管，原来打的勾不跟过去的话，
+ * 今天这条会变回没做；她再勾一次，周表那格就数成两遍。
+ */
+export async function moveMarksTo(fromId: string, to: PlanItem, fromDate: string): Promise<void> {
+  const db = await getDb();
+  const ts = nowIso();
+  for (const table of ["plan_checks", "plan_notes"]) {
+    const rows = await db.select<{ id: string; date: string }[]>(
+      `SELECT id, date FROM ${table} WHERE item_id = $1 AND date >= $2`,
+      [fromId, fromDate],
+    );
+    for (const r of rows) {
+      if (!matchesDay(to, dayNumOf(r.date), r.date)) continue;
+      await db.execute(`UPDATE ${table} SET item_id = $1, updated_at = $2 WHERE id = $3`, [to.id, ts, r.id]);
+    }
+  }
 }
 
 /** 改时间段和星期（日程页编辑用）。days：'*' 或 '1,3,5'；timeSlot 空串存 null（当天无固定钟点） */

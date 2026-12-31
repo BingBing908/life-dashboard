@@ -90,7 +90,8 @@ function BlurSaveText({
   className,
 }: {
   initial: string;
-  onSave: (v: string) => void;
+  /** 可以返回一个 Promise：结果是 `false`＝没写进去（见下面 onBlur） */
+  onSave: (v: string) => unknown;
   placeholder: string;
   className: string;
 }) {
@@ -101,8 +102,13 @@ function BlurSaveText({
       onBlur={(e) => {
         const v = e.target.value;
         if (v === last.current) return;
+        const prev = last.current;
         last.current = v;
-        onSave(v);
+        // 没写进去就把「上次存的值」退回去：框里的字还在（非受控），不退的话
+        // 她再点进来点出去会被当成「没变」，这段字就永远存不上了
+        void Promise.resolve(onSave(v)).then((ok) => {
+          if (ok === false && last.current === v) last.current = prev;
+        });
       }}
       placeholder={placeholder}
       className={className}
@@ -495,8 +501,8 @@ function Page() {
     });
     setAll((a) => [e, ...a]);
   }
-  /** patch 的键怎么分见 splitPatch；真正写库的是 saveShelfPatch（重读再合并） */
-  async function patchEntry(id: string, patch: Record<string, unknown>) {
+  /** patch 的键怎么分见 splitPatch；真正写库的是 saveShelfPatch（重读再合并）。返回写进去了没有 */
+  async function patchEntry(id: string, patch: Record<string, unknown>): Promise<boolean> {
     const { cols, meta } = splitPatch(patch);
     const hasMeta = Object.keys(meta).length > 0;
     // 界面先跟上（星星要立刻亮）。这一步用的是页面上那份 meta，只管显示，不拿去写库
@@ -511,12 +517,19 @@ function Page() {
       const saved = await saveShelfPatch(id, patch);
       // 写完拿库里的结果把页面校准一次（云端补的封面这时才进页面）。
       // 这条后面又有新的改动在排队 ⇒ 这次的结果已经旧了，不回填，否则连点两下星星会闪回去一下
-      if (saved && patchSeq.current[id] === mine) {
+      if (!saved) {
+        // 这条在库里已经没了（别的设备删了、同步进来了，页面还是旧的）：没写。重读，别留着假的改动
+        reload();
+        return false;
+      }
+      if (patchSeq.current[id] === mine) {
         setAll((a) => a.map((e) => (e.id === id ? { ...e, ...saved } : e)));
       }
+      return true;
     } catch {
       // 没写进去：界面已经先改了，重读一遍对齐成库里真实的样子，别让她以为存上了
       reload();
+      return false;
     }
   }
   async function del(id: string) {
