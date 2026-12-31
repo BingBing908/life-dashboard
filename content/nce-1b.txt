@@ -1,0 +1,518 @@
+=== 027 | Mrs. Smith's living room | Where are they? | 有几个……
+@talk
+上一组是「有一个」，这一组是「有几个」：is 换成 **are**，a 换成 **some**。
+`There are some books on the table.`
+
+问的时候把 are 提到前面，some 换成 **any**：
+`Are there any books on the table?`
+否定也用 any：`There aren't any books on the table.`
+
+near 是「在附近」：`The chair is near the window.`
+@words
+living room | /ˈlɪvɪŋ ruːm/ | 客厅
+near | /nɪə/ | 在……附近
+window | /ˈwɪndəʊ/ | 窗户
+armchair | /ˈɑːmtʃeə/ | 扶手椅
+door | /dɔː/ | 门
+picture | /ˈpɪktʃə/ | 图画，照片
+wall | /wɔːl/ | 墙
+trousers | /ˈtraʊzəz/ | 裤子
+some | /sʌm/ | 一些（用在肯定句）
+any | /ˈeni/ | 一些，任何（用在疑问句和否定句）
+@qs
+[填空] There ___ two armchairs in the living room.
+= are
+~ is :: 有两把，用 are。
+[填空] There are ___ pictures on the wall.（一些）
+= some
+[填空] Are there ___ magazines on the table?（一些，疑问句）
+= any
+~ some :: 疑问句里换一个词。
+[填空] The television is ___ the window.（在附近）
+= near
+[改写] There is a cup on the table. → 改成「几个杯子」
+= There are some cups on the table.
+~ There is some cups on the table. :: 几个杯子，is 要换成 are。
+~ There are some cup on the table. :: 几个，cup 要加 s。
+[改写] There are some plates in the cupboard. → 改成一般疑问句
+= Are there any plates in the cupboard?
+~ Are there some plates in the cupboard? :: 改成疑问句，some 要换成 any。
+[翻译] 墙上有三幅画。
+= There are three pictures on the wall.
+~ There is three pictures on the wall. :: 三幅，is 要换成 are。
+~ There are three pictures in the wall. :: 挂在墙面上，用 on。
+[翻译] 我的裤子在哪里？
+= Where are my trousers?
+~ Where is my trousers? :: trousers 永远当复数，用 are。
+=== 029 | Come in, Amy. | What must I do? | 必须做什么
+@talk
+**must** 是「必须」，后面的动作词用原样，不加任何东西：
+`You must clean the room.`　`She must clean the room.`（she 也不变）
+
+问「我必须做什么」：`What must I do?`
+直接叫人做事，动作词放最前面：`Shut the door.`
+
+turn on 是打开（电器），turn off 是关掉；put on 是穿上，take off 是脱掉。
+@words
+bedroom | /ˈbedruːm/ | 卧室
+untidy | /ʌnˈtaɪdi/ | 不整齐的
+must | /mʌst/ | 必须
+air | /eə/ | 给（房间）通风
+clothes | /kləʊðz/ | 衣服
+wardrobe | /ˈwɔːdrəʊb/ | 衣柜
+dust | /dʌst/ | 掸灰尘
+sweep | /swiːp/ | 扫
+read | /riːd/ | 读
+turn on | /tɜːn ɒn/ | 打开（电器）
+turn off | /tɜːn ɒf/ | 关掉（电器）
+put on | /pʊt ɒn/ | 穿上
+take off | /teɪk ɒf/ | 脱掉
+@qs
+[填空] What ___ I do?（必须）
+= must
+[填空] Turn ___ the light. It's dark.（打开）
+= on
+[填空] You must ___ the floor.（扫）
+= sweep
+[填空] Take ___ your shoes.（脱掉）
+= off
+[改写] She cleans the room. → 改成「她必须打扫房间」
+= She must clean the room.
+~ She must cleans the room. :: must 后面的动作词用原样，不加 s。
+[改写] You must open the window. → 改成直接叫人做
+= Open the window.
+= Open the window, please.
+= Please open the window.
+[翻译] 这间卧室很乱。你必须把它打扫干净。（两句，第二句用 clean it）
+= This bedroom is very untidy. You must clean it.
+= This bedroom is untidy. You must clean it.
+= The bedroom is very untidy. You must clean it.
+= The bedroom is untidy. You must clean it.
+[翻译] 把电视关掉。
+= Turn off the television.
+= Turn the television off.
+= Turn off the TV.
+= Turn the TV off.
+~ Close the television. :: 关电器用 turn off，close 是关门窗。
+~ Close the TV. :: 关电器用 turn off，close 是关门窗。
+=== 031 | Where's Sally? | What's he/she/it doing? | 正在做什么
+@talk
+说「正在做」，公式是 **am / is / are + 动作词加 ing**：
+`She is reading.`　`I am cooking.`
+两样缺一不可，`She reading.` 和 `She is read.` 都不对。
+
+加 ing 有三种：
+多数直接加：read → reading
+不发音的 e 去掉再加：make → making
+短词末尾要双写：run → running，sit → sitting
+
+提问：`What is she doing?`
+@words
+garden | /ˈɡɑːdn/ | 花园
+under | /ˈʌndə/ | 在……下面
+tree | /triː/ | 树
+climb | /klaɪm/ | 爬
+run | /rʌn/ | 跑
+grass | /ɡrɑːs/ | 草，草地
+across | /əˈkrɒs/ | 横穿，穿过
+cat | /kæt/ | 猫
+letter | /ˈletə/ | 信
+eat | /iːt/ | 吃
+cook | /kʊk/ | 做饭，煮
+drink | /drɪŋk/ | 喝
+@qs
+[填空] She is ___ a letter.（读，read）
+= reading
+[填空] The dog is ___ across the grass.（跑，run）
+= running
+~ runing :: run 很短，加 ing 前要多写一个 n。
+[填空] He's ___ under the tree.（坐，sit）
+= sitting
+~ siting :: sit 很短，加 ing 前要多写一个 t。
+[填空] ___ is your brother doing?（什么）
+= What
+[改写] She cooks a meal. → 改成「她正在做一顿饭」
+= She is cooking a meal.
+~ She cooking a meal. :: 少了 is。正在做＝is + ing。
+[改写] He is climbing the tree. → 改成一般疑问句
+= Is he climbing the tree?
+[翻译] 猫在喝牛奶。
+= The cat is drinking milk.
+= The cat is drinking its milk.
+= The cat is drinking some milk.
+~ The cat drinking milk. :: 少了 is。正在做＝is + ing。
+[翻译] 你妈妈在哪里？她在花园里。
+= Where is your mother? She is in the garden.
+=== 033 | A fine day | What are they doing? | 他们正在做什么
+@talk
+上一组说一个人，这一组说几个人，只要把 is 换成 **are**：
+`They are walking.`　`The children are sleeping.`
+
+「某某和某某」是两个人，也用 are：
+`Tom and his wife are eating.`
+
+说天上有什么，用学过的 there：`There are some clouds in the sky.`
+over 是「在……上方、越过」，under 是「在……下面」：
+`The aeroplane is flying over the river.`
+@words
+cloud | /klaʊd/ | 云
+sky | /skaɪ/ | 天空
+sun | /sʌn/ | 太阳
+shine | /ʃaɪn/ | 照耀
+family | /ˈfæməli/ | 家庭，家人
+walk | /wɔːk/ | 走路
+bridge | /brɪdʒ/ | 桥
+boat | /bəʊt/ | 小船
+river | /ˈrɪvə/ | 河
+aeroplane | /ˈeərəpleɪn/ | 飞机
+fly | /flaɪ/ | 飞
+sleep | /sliːp/ | 睡觉
+wait | /weɪt/ | 等
+@qs
+[填空] The sun is ___.（照耀，shine）
+= shining
+~ shineing :: 末尾的 e 不发音，去掉再加 ing。
+[填空] The children ___ sleeping.
+= are
+~ is :: children 是几个孩子，用 are。
+[填空] Tom and Anna ___ waiting for a taxi.
+= are
+~ is :: 两个人，用 are。
+[填空] The ship is going ___ the bridge.（从下面过）
+= under
+[改写] He is walking over the bridge. → 主语换成 They
+= They are walking over the bridge.
+[改写] They are washing the dishes. → 用 What 提问「他们在做什么」
+= What are they doing?
+[翻译] 天空中有一些云。
+= There are some clouds in the sky.
+~ There is some clouds in the sky. :: clouds 是几朵，is 要换成 are。
+[翻译] 他们没有在睡觉。他们在等。
+= They are not sleeping. They are waiting.
+=== 035 | Our village | Where…? | 在哪里、往哪里
+@talk
+这一组全是表示位置和方向的小词：
+`between` 在（两个）中间　`beside` 在旁边
+`along` 沿着　`across` 横穿过去
+`into` 进到里面　`out of` 从里面出来
+
+between 后面要跟两个东西，用 and 连：
+`The school is between the park and the river.`
+`She's going into the park.`　`He's coming out of the building.`
+@words
+photograph | /ˈfəʊtəɡrɑːf/ | 照片
+village | /ˈvɪlɪdʒ/ | 村庄
+between | /bɪˈtwiːn/ | 在（两者）之间
+hill | /hɪl/ | 小山
+wife | /waɪf/ | 妻子
+along | /əˈlɒŋ/ | 沿着
+bank | /bæŋk/ | 河岸
+water | /ˈwɔːtə/ | 水
+swim | /swɪm/ | 游泳
+building | /ˈbɪldɪŋ/ | 大楼，建筑
+park | /pɑːk/ | 公园
+into | /ˈɪntə/ | 进入
+beside | /bɪˈsaɪd/ | 在……旁边
+@qs
+[填空] Our village is ___ two hills.（在两者之间）
+= between
+[填空] They're walking ___ the river.（沿着）
+= along
+[填空] She's going ___ the building.（进入）
+= into
+[填空] He's coming ___ of the park.（出来）
+= out
+[填空] The boy is ___ in the river.（游泳，swim）
+= swimming
+~ swiming :: swim 很短，加 ing 前要多写一个 m。
+[改写] The dog is sitting beside the tree. → 用 Where 提问「狗坐在哪里」
+= Where is the dog sitting?
+[翻译] 这是我们村子的一张照片。（用 of）
+= This is a photograph of our village.
+= This is a photo of our village.
+[翻译] 我和我妻子正沿着河岸走。（主语写成 My wife and I）
+= My wife and I are walking along the bank.
+= My wife and I are walking along the bank of the river.
+= My wife and I are walking along the river bank.
+= My wife and I are walking along the banks of the river.
+~ My wife and I am walking along the bank. :: 两个人，用 are。
+=== 037 | Making a bookcase | What are you going to do? | 打算做什么
+@talk
+说「打算做、马上要做」，公式是 **am / is / are + going to + 动作词原样**：
+`I'm going to paint it pink.`
+`She's going to cook a meal.`
+
+问：`What are you going to do?`
+否定：`I'm not going to wash the dishes.`
+
+和上几组比一下：
+`I'm painting.` 正在刷　`I'm going to paint.` 还没刷，打算刷
+@words
+work | /wɜːk/ | 工作，干活
+hard | /hɑːd/ | 努力地
+bookcase | /ˈbʊkkeɪs/ | 书柜
+hammer | /ˈhæmə/ | 锤子
+paint | /peɪnt/ | 刷漆，油漆
+pink | /pɪŋk/ | 粉红色的
+favourite | /ˈfeɪvərɪt/ | 最喜欢的
+homework | /ˈhəʊmwɜːk/ | 作业
+listen | /ˈlɪsn/ | 听
+dish | /dɪʃ/ | 盘子，碟子
+@qs
+[填空] I'm going ___ paint this bookcase.
+= to
+[填空] What are you going to ___?（做）
+= do
+~ doing :: going to 后面用原样，不加 ing。
+[填空] He's working very ___.（努力地）
+= hard
+[填空] Pink is my ___ colour.（最喜欢的）
+= favourite
+= favorite
+[改写] She is painting the door. → 改成「她打算刷这扇门」
+= She is going to paint the door.
+~ She is going to painting the door. :: going to 后面用原样，不加 ing。
+~ She going to paint the door. :: 少了 is。
+[改写] I am going to do my homework. → 改成否定句
+= I am not going to do my homework.
+[翻译] 你打算做什么？我打算听收音机。（收音机 the radio）
+= What are you going to do? I am going to listen to the radio.
+~ What are you going to do? I am going to listen the radio. :: 「听」某样东西要说 listen to。
+[翻译] 他们打算看电视吗？（看电视 watch television）
+= Are they going to watch television?
+= Are they going to watch TV?
+=== 039 | Don't drop it! | I'm going to… | 别做，和 it / them
+@talk
+叫人别做，在最前面加 **Don't**：`Don't open the window.`
+
+已经说过的东西，一个用 **it**，几个用 **them**：
+`Give me the vase. Don't drop it!`
+
+「把……给／拿给某人」有两种说法，意思一样：
+`Show me the letter.` ＝ `Show the letter to me.`
+东西换成 it 时只能用后一种：`Show it to me.`
+
+in front of 是「在……前面」。
+@words
+front | /frʌnt/ | 前面
+careful | /ˈkeəfl/ | 小心的
+vase | /vɑːz/ | 花瓶
+drop | /drɒp/ | 掉，使掉下
+flower | /ˈflaʊə/ | 花
+show | /ʃəʊ/ | 给……看
+send | /send/ | 寄，送
+take | /teɪk/ | 拿走，带去
+there | /ðeə/ | 那里
+here | /hɪə/ | 这里
+@qs
+[填空] ___ shut the door!（别）
+= Don't
+= Do not
+[填空] Be ___! It's hot.（小心）
+= careful
+[填空] These flowers are lovely. Put ___ in the vase.（它们）
+= them
+~ it :: 花不止一朵。
+~ they :: 这里是被放的东西，they 要换成另一个词。
+[填空] The table is in front ___ the window.
+= of
+[改写] Drop the vase. → 改成「别把花瓶掉了」
+= Don't drop the vase.
+= Do not drop the vase.
+[改写] Give me the box. → 把 the box 换成 it
+= Give it to me.
+~ Give me it. :: 口语里有人这么说，课本教的是 Give it to me，先记这一种。
+[翻译] 我打算把这封信寄给我母亲。（用 to 或不用都行）
+= I am going to send this letter to my mother.
+= I am going to send my mother this letter.
+[翻译] 别把它放在那里。放在这里。
+= Don't put it there. Put it here.
+= Do not put it there. Put it here.
+=== 041 | Penny's bag | Is there a…? Is there any…? | 不能一个一个数的东西
+@talk
+有些东西英语里不能直接数：bread、milk、coffee、sugar、tea。
+它们不加 s，前面也不能直接用 a。要说数量，得带个「单位」：
+`a loaf of bread` 一条面包　`a bar of soap` 一块肥皂
+`a bottle of milk` 一瓶牛奶　`a piece of cheese` 一块奶酪
+两条就是 `two loaves of bread`，变的是单位。
+
+「有一些」用 **There is some**（不能数的东西当单数）：
+`There is some milk in the bottle.`　`Is there any bread?`
+@words
+cheese | /tʃiːz/ | 奶酪
+bread | /bred/ | 面包
+soap | /səʊp/ | 肥皂
+chocolate | /ˈtʃɒklət/ | 巧克力
+sugar | /ˈʃʊɡə/ | 糖
+coffee | /ˈkɒfi/ | 咖啡
+tea | /tiː/ | 茶
+bird | /bɜːd/ | 鸟
+piece | /piːs/ | （一）块，片
+loaf | /ləʊf/ | （一）条面包
+@qs
+[填空] There ___ some coffee on the table.
+= is
+~ are :: 咖啡不能数，当单数用。
+[填空] Is there ___ milk in the bottle?（一些，疑问句）
+= any
+~ some :: 疑问句里换一个词。
+~ a :: milk 不能数，前面不用 a。
+[填空] A ___ of bread, please.（一条）
+= loaf
+[填空] I'm going to buy a bar ___ chocolate.
+= of
+[填空] There ___ some birds in the tree.
+= are
+~ is :: 鸟可以数，这里有好几只。
+[改写] There is some sugar in the cup. → 改成一般疑问句
+= Is there any sugar in the cup?
+~ Is there some sugar in the cup? :: 改成疑问句，some 要换成 any。
+[翻译] 请给我一块奶酪。
+= Give me a piece of cheese, please.
+= Please give me a piece of cheese.
+~ Give me a cheese, please. :: cheese 不能直接数，要说 a piece of cheese。
+[翻译] 盒子里没有茶。（用 any）
+= There is not any tea in the box.
+= There isn't any tea in the box.
+=== 043 | Hurry up! | Are there any…? | 找东西
+@talk
+这一组把 there is / there are 练熟，再加一个 **can**（能、会），后面的动作词用原样：
+`Can you make the tea?`　`I can't find it.`
+
+选 is 还是 are，看后面的东西能不能数：
+不能数的：`Is there any water?`
+能数的，几个：`Are there any cups?`
+
+behind 是「在……后面」：`It's behind the teapot.`
+@words
+of course | /əv ˈkɔːs/ | 当然
+kettle | /ˈketl/ | 水壶
+behind | /bɪˈhaɪnd/ | 在……后面
+teapot | /ˈtiːpɒt/ | 茶壶
+now | /naʊ/ | 现在
+find | /faɪnd/ | 找到
+boil | /bɔɪl/ | （水）开，煮沸
+hurry up | /ˌhʌri ˈʌp/ | 快点
+can | /kæn/ | 能，会
+@qs
+[填空] The cups are ___ the kettle.（在后面）
+= behind
+[填空] I can't ___ my shoes.（找到）
+= find
+[填空] ___ there any water in the kettle?
+= Is
+~ Are :: 水不能数，当单数用。
+[填空] ___ there any cups in the cupboard?
+= Are
+~ Is :: 杯子可以数，cups 是几个。
+[填空] The kettle's ___.（水正在开，boil）
+= boiling
+[改写] You can make the tea. → 改成一般疑问句
+= Can you make the tea?
+[翻译] 快点！水开了。（第二句用 The kettle is…，正在开）
+= Hurry up! The kettle is boiling.
+[翻译] 我找不到茶壶。它在哪里？
+= I can't find the teapot. Where is it?
+= I cannot find the teapot. Where is it?
+=== 045 | The boss's letter | Can you…? | 会不会、能不能
+@talk
+**can** 对谁都一个样，she / he 后面也不加 s，动作词用原样：
+`She can type very well.`
+否定是 **can't**：`He can't lift this box.`
+
+提问把 can 提到最前面，短回答也用 can：
+`Can you swim? — Yes, I can.`　`No, I can't.`
+
+词尾已经是 s 的名字或词，「……的」照样加 's：`the boss's letter`。
+@words
+boss | /bɒs/ | 老板
+minute | /ˈmɪnɪt/ | 分钟
+ask | /ɑːsk/ | 问，请求
+handwriting | /ˈhændraɪtɪŋ/ | 字迹，书写
+terrible | /ˈterəbl/ | 糟糕的
+lift | /lɪft/ | 举起，搬起
+cake | /keɪk/ | 蛋糕
+biscuit | /ˈbɪskɪt/ | 饼干
+type | /taɪp/ | 打字
+next door | /ˌnekst ˈdɔː/ | 隔壁
+@qs
+[填空] She ___ read his handwriting.（不能）
+= can't
+= cannot
+= can not
+[填空] His handwriting is ___!（糟糕的，t 开头）
+= terrible
+[填空] Can he ___ a cake?（做，make）
+= make
+~ makes :: can 后面的动作词用原样，不加 s。
+[回答] Can you type? —（是的，我会。）
+= Yes, I can.
+~ Yes, I am. :: 用 can 问的，就用 can 回答。
+[回答] Can she swim? —（不，她不会。）
+= No, she can't.
+= No, she cannot.
+= No, she can not.
+~ No, she isn't. :: 用 can 问的，就用 can 回答。
+[改写] He types this letter. → 改成「他会打这封信」
+= He can type this letter.
+~ He can types this letter. :: can 后面的动作词用原样，不加 s。
+[翻译] 你能搬得动这个箱子吗？（箱子用 box）
+= Can you lift this box?
+[翻译] 我看不懂老板的信。（看懂用 read）
+= I can't read the boss's letter.
+= I cannot read the boss's letter.
+= I can't read my boss's letter.
+= I cannot read my boss's letter.
+~ I can't read the boss letter. :: 「老板的」要加 's。
+=== 047 | A cup of coffee | Do you like…? Do you want…? | 喜欢和想要
+@talk
+前面都是 am / is / are，这一组开始用真正的动作词：
+`I like coffee.`（一般喜不喜欢）　`I want a cup of coffee.`（现在想要）
+
+提问和否定要请 **do** 帮忙，不能用 are：
+`Do you like coffee?`　`I don't like coffee.`
+短回答：`Yes, I do.`　`No, I don't.`
+
+说一般的喜好，能数的用复数，不加 the：`I like apples.`
+@words
+like | /laɪk/ | 喜欢
+want | /wɒnt/ | 想要
+fresh | /freʃ/ | 新鲜的
+egg | /eɡ/ | 鸡蛋
+butter | /ˈbʌtə/ | 黄油
+honey | /ˈhʌni/ | 蜂蜜
+ripe | /raɪp/ | 熟的
+banana | /bəˈnɑːnə/ | 香蕉
+jam | /dʒæm/ | 果酱
+sweet | /swiːt/ | 甜的
+apple | /ˈæpl/ | 苹果
+black coffee | /ˌblæk ˈkɒfi/ | 黑咖啡，不加奶的咖啡
+@qs
+[填空] ___ you like honey?
+= Do
+~ Are :: like 是动作词，提问请 do 帮忙，不用 are。
+[填空] I ___ like black coffee.（不）
+= don't
+= do not
+~ am not :: like 是动作词，否定用 don't。
+~ not :: 不能直接放 not，要用 don't。
+[填空] These bananas aren't ___.（熟的）
+= ripe
+[回答] Do you want a cup of tea? —（是的，我想要。）
+= Yes, I do.
+= Yes, please.
+~ Yes, I am. :: 用 do 问的，就用 do 回答。
+[回答] Do you like jam? —（不，我不喜欢。）
+= No, I don't.
+= No, I do not.
+~ No, I am not. :: 用 do 问的，就用 do 回答。
+~ No, I'm not. :: 用 do 问的，就用 do 回答。
+[改写] You like fresh eggs. → 改成一般疑问句
+= Do you like fresh eggs?
+~ Are you like fresh eggs? :: like 是动作词，提问请 do 帮忙，不用 are。
+[翻译] 我喜欢苹果，但是我现在不想要。（后半句用 but I don't want one now）
+= I like apples, but I don't want one now.
+= I like apples, but I do not want one now.
+~ I like apple, but I don't want one now. :: 说一般的喜好，能数的东西用复数 apples。
+[翻译] 你想要加牛奶吗？（用 any milk）
+= Do you want any milk?

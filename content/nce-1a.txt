@@ -1,0 +1,489 @@
+=== 005 | Nice to meet you. | What make is it? | 介绍别人
+@talk
+介绍一个人分两步：先说这是谁，再说他／她是哪国人。
+`This is Anna. She's Italian.`
+男的用 **He's**，女的用 **She's**。
+
+表示国家的词，第一个字母永远大写，放在句子中间也一样：French、Chinese。
+说「也」用 too，放在句尾：`He's German, too.`
+问牌子用 make：`What make is it?`
+@words
+student | /ˈstjuːdnt/ | 学生
+new | /njuː/ | 新的
+meet | /miːt/ | 遇见，认识
+too | /tuː/ | 也（放句尾）
+French | /frentʃ/ | 法国的，法国人
+German | /ˈdʒɜːmən/ | 德国的，德国人
+Japanese | /ˌdʒæpəˈniːz/ | 日本的，日本人
+Korean | /kəˈriːən/ | 韩国的，韩国人
+Chinese | /ˌtʃaɪˈniːz/ | 中国的，中国人
+make | /meɪk/ | （产品的）牌子
+@qs
+[填空] This is Tom. ___ is German.（他）
+= He
+[填空] This is Miss Lee. ___ is Chinese.（她）
+= She
+[填空] He's a new student. She's a new student, ___.（也）
+= too
+[填空] What ___ is it? — It's a Volvo.（什么牌子）
+= make
+[改写] He is French. → 改成一般疑问句
+= Is he French?
+[改写] She is Korean. → 改成否定句
+= She is not Korean.
+= She isn't Korean.
+[翻译] 这是安娜。她是一名新学生。
+= This is Anna. She is a new student.
+~ This is Anna. She is new student. :: 「一名」不能省，student 前面要有 a。
+[翻译] 很高兴认识你。
+= Nice to meet you.
+~ Nice to meet. :: 英语里「你」不能省。
+=== 007 | Are you a teacher? | What's your job? | 问职业和国籍
+@talk
+问对方用 **Are you…?**，说自己用 **I'm…**。
+`Are you a nurse? — Yes, I am.`
+`Are you a nurse? — No, I'm not.`
+肯定的短回答不能缩写，`Yes, I'm.` 是错的。
+
+职业前面一定要有 a 或 an。读音是元音开头的用 an：`a nurse`，`an engineer`。
+问职业：`What's your job?`　问国籍：`What nationality are you?`
+@words
+job | /dʒɒb/ | 工作，职业
+nationality | /ˌnæʃəˈnæləti/ | 国籍
+engineer | /ˌendʒɪˈnɪə/ | 工程师
+nurse | /nɜːs/ | 护士
+policeman | /pəˈliːsmən/ | 警察（男）
+taxi driver | /ˈtæksi ˈdraɪvə/ | 出租车司机
+postman | /ˈpəʊstmən/ | 邮递员
+mechanic | /məˈkænɪk/ | 机械师，修理工
+hairdresser | /ˈheədresə/ | 理发师
+Italian | /ɪˈtæliən/ | 意大利的，意大利人
+@qs
+[填空] I'm ___ engineer.（一名）
+= an
+~ a :: engineer 读音是元音开头，前面用 an。
+[填空] ___ nationality are you?（什么国籍）
+= What
+[回答] Are you a teacher? —（是的，我是。）
+= Yes, I am.
+[回答] Are you French? —（不，我不是。）
+= No, I am not.
+= No, I'm not.
+[改写] You are a mechanic. → 改成一般疑问句
+= Are you a mechanic?
+[改写] He is a taxi driver. → 改成否定句
+= He is not a taxi driver.
+= He isn't a taxi driver.
+[翻译] 你是做什么工作的？我是一名护士。
+= What is your job? I am a nurse.
+= What do you do? I am a nurse.
+~ What is your job? I am nurse. :: 职业前面要有 a。
+[翻译] 她是意大利人吗？
+= Is she Italian?
+~ Is she Italy? :: Italy 是国家名，说人是哪国人要用 Italian。
+=== 009 | How are you today? | Look at… | 问好，和形容词
+@talk
+问「你好吗」用 **How are you?**，回答 `I'm fine, thanks.`
+问别人换掉后半截：`How is Tony?` 回答 `He's fine, thanks.`
+
+形容词直接放在 am / is / are 后面，前面不加 a：
+`She's tall.`　`That man is busy.`
+要是后面跟着人或东西，就要加 a：`She's a tall woman.`
+@words
+today | /təˈdeɪ/ | 今天
+well | /wel/ | 身体好
+woman | /ˈwʊmən/ | 女人
+tall | /tɔːl/ | 高的
+short | /ʃɔːt/ | 矮的，短的
+fat | /fæt/ | 胖的
+thin | /θɪn/ | 瘦的
+clean | /kliːn/ | 干净的
+dirty | /ˈdɜːti/ | 脏的
+busy | /ˈbɪzi/ | 忙的
+lazy | /ˈleɪzi/ | 懒的
+@qs
+[填空] ___ are you today?（你今天好吗）
+= How
+[填空] How ___ Emma? — She's very well.
+= is
+[填空] He isn't tall. He's ___.（矮的）
+= short
+[填空] My car isn't clean. It's ___.（脏的）
+= dirty
+[回答] How are you? —（我很好，谢谢。）
+= I am fine, thanks.
+= I am fine, thank you.
+= I am very well, thanks.
+= I am very well, thank you.
+= Fine, thanks.
+= Fine, thank you.
+[改写] That woman is busy. → 改成一般疑问句
+= Is that woman busy?
+[翻译] 看那个男人。他很高。
+= Look at that man. He is very tall.
+= Look at that man. He is tall.
+= Look at the man. He is very tall.
+= Look at the man. He is tall.
+~ Look that man. He is very tall. :: 「看」某个人要说 look at，at 不能省。
+~ Look that man. He is tall. :: 「看」某个人要说 look at，at 不能省。
+[翻译] 她不懒。她很忙。
+= She is not lazy. She is very busy.
+= She is not lazy. She is busy.
+=== 011 | Is this your shirt? | Whose is this…? | 这是谁的
+@talk
+问东西是谁的用 **Whose**：`Whose is this tie?`
+
+回答有两种：
+说名字，后面加 's：`It's Tim's.`　`It's my mother's tie.`
+说「他的／她的」，**his** 是他的，**her** 是她的：`It's his tie.`　`It's her blouse.`
+
+拿不准的时候加 perhaps（也许），放在句子最前面：`Perhaps it's Dave's.`
+@words
+whose | /huːz/ | 谁的
+blue | /bluː/ | 蓝色的
+white | /waɪt/ | 白色的
+perhaps | /pəˈhæps/ | 也许，大概
+catch | /kætʃ/ | 接住，抓住
+father | /ˈfɑːðə/ | 父亲
+mother | /ˈmʌðə/ | 母亲
+sister | /ˈsɪstə/ | 姐姐，妹妹
+brother | /ˈbrʌðə/ | 哥哥，弟弟
+blouse | /blaʊz/ | 女士衬衫
+tie | /taɪ/ | 领带
+@qs
+[填空] ___ is this umbrella?（谁的）
+= Whose
+[填空] This is Tom. This is ___ car.（他的）
+= his
+~ he :: he 是「他」，「他的」是另一个词。
+[填空] This is Anna. This is ___ blouse.（她的）
+= her
+~ she :: she 是「她」，「她的」是另一个词。
+[填空] It's my ___ tie.（我父亲的，写一个词）
+= father's
+~ father :: 「父亲的」要在 father 后面加 's。
+~ fathers :: 少了撇号，「父亲的」写成 's。
+[填空] ___ it's my sister's.（也许）
+= Perhaps
+= Maybe
+[改写] This is my shirt. → 改成一般疑问句，问「这是你的衬衫吗」
+= Is this your shirt?
+~ Is this my shirt? :: 问对方，my 要换成 your。
+[翻译] 这是谁的领带？
+= Whose is this tie?
+= Whose tie is this?
+[翻译] 这不是我的伞。这是我哥哥的伞。
+= This is not my umbrella. This is my brother's umbrella.
+= This is not my umbrella. It is my brother's umbrella.
+= This is not my umbrella. It is my brother's.
+= This is not my umbrella. This is my brother's.
+=== 013 | A new dress | What colour is your…? | 问颜色
+@talk
+问颜色用 **What colour**，后面的顺序是 is + 东西：
+`What colour is your hat? — It's black.`
+两顶、两件的时候 is 换成 are：`What colour are your shoes?`
+
+「一样的」前面固定有 the：`It's the same colour.`
+come 是「来」，跟方向连着用：`Come upstairs.`（上楼来）
+@words
+colour | /ˈkʌlə/ | 颜色
+green | /ɡriːn/ | 绿色的
+come | /kʌm/ | 来
+upstairs | /ˌʌpˈsteəz/ | 楼上，往楼上
+smart | /smɑːt/ | 时髦的，漂亮的
+hat | /hæt/ | 帽子
+same | /seɪm/ | 相同的
+lovely | /ˈlʌvli/ | 可爱的，好看的
+case | /keɪs/ | 箱子
+carpet | /ˈkɑːpɪt/ | 地毯
+dog | /dɒɡ/ | 狗
+@qs
+[填空] What ___ is your car?（颜色）
+= colour
+= color
+[填空] They're ___ same colour.（固定搭配）
+= the
+[填空] ___ upstairs and see my new dress.（来）
+= Come
+[填空] That's a ___ hat!（好看的，l 开头）
+= lovely
+[改写] My case is brown. → 问这句话里的颜色，用 your
+= What colour is your case?
+= What color is your case?
+[改写] Her carpet is green. → 改成一般疑问句
+= Is her carpet green?
+[翻译] 你的狗是什么颜色的？它是白色的。
+= What colour is your dog? It is white.
+= What color is your dog? It is white.
+[翻译] 这是我的新帽子。
+= This is my new hat.
+=== 015 | Your passports, please. | Are you…? | 从一个变成几个
+@talk
+说几个人、几样东西，有三个地方要跟着变：
+名词加 s：`friend` → `friends`
+is 换成 **are**：`They are tourists.`
+this 换成 **these**：`These are my cases.`
+
+「我们」是 we，「他们／它们」是 they，后面都用 are。
+短回答：`Yes, we are.`　`No, they aren't.`
+@words
+customs | /ˈkʌstəmz/ | 海关
+officer | /ˈɒfɪsə/ | 官员
+girl | /ɡɜːl/ | 女孩
+friend | /frend/ | 朋友
+passport | /ˈpɑːspɔːt/ | 护照
+tourist | /ˈtʊərɪst/ | 游客
+these | /ðiːz/ | 这些
+brown | /braʊn/ | 棕色的
+Danish | /ˈdeɪnɪʃ/ | 丹麦的，丹麦人
+Russian | /ˈrʌʃən/ | 俄罗斯的，俄罗斯人
+grey | /ɡreɪ/ | 灰色的
+yellow | /ˈjeləʊ/ | 黄色的
+@qs
+[填空] ___ are my friends.（这些）
+= These
+[填空] We ___ Chinese.
+= are
+[填空] Are your cases brown? — No, ___ aren't.（它们）
+= they
+[填空] My ___ are in my handbag.（两本护照，写一个词）
+= passports
+~ passport :: 两本，要加 s。
+[改写] This is my friend. → 改成「这些是我的朋友们」
+= These are my friends.
+~ These are my friend. :: 朋友不止一个，friend 要加 s。
+~ These is my friends. :: 不止一个，is 要换成 are。
+[回答] Are you tourists? —（是的，我们是。）
+= Yes, we are.
+~ Yes, I am. :: 问的是你们几个人，用 we 回答。
+[改写] They are Russian. → 改成否定句
+= They are not Russian.
+= They aren't Russian.
+[翻译] 她们是你的朋友吗？
+= Are they your friends?
+~ Are they your friend? :: 朋友不止一个，friend 要加 s。
+=== 017 | How do you do? | What are their jobs? | 几个人的职业
+@talk
+**How do you do?** 是第一次见面时很正式的问候，对方也回一句 How do you do?
+
+几个人的职业，名词要变复数，前面的 a / an 去掉：
+`He is a nurse.` → `They are nurses.`
+
+带 man 的词不加 s，把 a 改成 e：
+`man` → `men`　`woman` → `women`　`policeman` → `policemen`
+「他们的」是 their：`What are their jobs?`
+@words
+employee | /ɪmˈplɔɪiː/ | 雇员
+hard-working | /ˌhɑːd ˈwɜːkɪŋ/ | 勤奋的
+sales rep | /ˈseɪlz rep/ | 推销员，销售代表
+man | /mæn/ | 男人
+office | /ˈɒfɪs/ | 办公室
+assistant | /əˈsɪstənt/ | 助手，助理
+men | /men/ | 男人（两个以上）
+women | /ˈwɪmɪn/ | 女人（两个以上）
+their | /ðeə/ | 他们的，她们的
+who | /huː/ | 谁
+@qs
+[填空] Those two ___ are sales reps.（男人）
+= men
+~ mans :: man 变复数不加 s，把 a 改成 e。
+~ man :: 两个男人，要用复数。
+[填空] ___ are they? — They're our employees.（谁）
+= Who
+[填空] They're very ___.（勤奋的）
+= hard-working
+= hardworking
+[填空] What are ___ jobs?（他们的）
+= their
+~ there :: 听起来一样，there 是「那里」，「他们的」是 their。
+[改写] He is a policeman. → 主语换成 They
+= They are policemen.
+~ They are policemans. :: policeman 变复数是把 man 改成 men。
+~ They are a policemen. :: 几个人，前面不要 a。
+[改写] She is an office assistant. → 主语换成 They
+= They are office assistants.
+~ They are an office assistants. :: 几个人，前面不要 an。
+[翻译] 这些女人很勤奋。
+= These women are very hard-working.
+= These women are hard-working.
+= These women are very hardworking.
+= These women are hardworking.
+[翻译] 那个男人是谁？他是我们的新助理。
+= Who is that man? He is our new assistant.
+=== 019 | Tired and thirsty | Look at them! | 他们怎么了
+@talk
+问「怎么了」：`What's the matter?`
+两个人以上，用 we / they 加 are，后面直接跟形容词：
+`We're tired.`　`They're thirsty.`
+
+形容词不跟着变复数：是 `They are big.`，不是 bigs。
+「这里／那里有…」可以这样开头：`There's an ice cream man.`
+是单个用 there's，几个用 there are。
+@words
+matter | /ˈmætə/ | 事情，麻烦
+children | /ˈtʃɪldrən/ | 孩子们
+tired | /ˈtaɪəd/ | 累的
+thirsty | /ˈθɜːsti/ | 口渴的
+sit down | /sɪt daʊn/ | 坐下
+ice cream | /ˌaɪs ˈkriːm/ | 冰淇淋
+open | /ˈəʊpən/ | 开着的，打开
+shut | /ʃʌt/ | 关着的，关上
+light | /laɪt/ | 轻的
+heavy | /ˈhevi/ | 重的
+shoe | /ʃuː/ | 鞋（一只）
+grandmother | /ˈɡrænmʌðə/ | 奶奶，外婆
+@qs
+[填空] What's the ___? — I'm tired.（怎么了）
+= matter
+[填空] My case isn't light. It's ___.（重的）
+= heavy
+[填空] The ___ are thirsty.（孩子们）
+= children
+~ childs :: child 的复数很特别，不加 s。
+~ childrens :: children 本身就是复数，不用再加 s。
+[填空] The shops aren't open. They're ___.（关着的）
+= shut
+= closed
+[填空] Your shoes ___ dirty.
+= are
+[回答] Are the children tired? —（不，他们不累。）
+= No, they are not.
+= No, they aren't.
+= No, they are not tired.
+= No, they aren't tired.
+[翻译] 坐下。你累了。
+= Sit down. You are tired.
+[翻译] 我们不累。我们口渴。
+= We are not tired. We are thirsty.
+=== 021 | Which book? | Give me… Which one? | 给我那个
+@talk
+请人递东西：**Give** + 人 + 东西。`Give me a cup.`
+「人」这里要用另一套词：
+我 `me`　他 `him`　她 `her`　我们 `us`　他们 `them`
+
+不知道是哪一个，问 `Which one?`，回答用 one 代替说过的东西：
+`Which glass? This one? — No, the clean one.`
+@words
+give | /ɡɪv/ | 给
+which | /wɪtʃ/ | 哪一个
+empty | /ˈempti/ | 空的
+full | /fʊl/ | 满的
+large | /lɑːdʒ/ | 大的
+sharp | /ʃɑːp/ | 锋利的
+blunt | /blʌnt/ | 钝的
+box | /bɒks/ | 盒子
+bottle | /ˈbɒtl/ | 瓶子
+knife | /naɪf/ | 刀
+fork | /fɔːk/ | 叉子
+spoon | /spuːn/ | 勺子
+@qs
+[填空] Give ___ the knife, please.（我）
+= me
+~ I :: 在 give 后面，「我」要用 me。
+[填空] That's Tom's box. Give it to ___.（他）
+= him
+~ he :: 这里是接东西的人，he 要换成 him。
+[填空] ___ bottle? This one? — No, the full one.（哪个）
+= Which
+[填空] This knife isn't sharp. It's ___.（钝的）
+= blunt
+[填空] Not this box. The empty ___.（代替 box 的词）
+= one
+[改写] Give Anna the spoon. → 把 Anna 换成「她」
+= Give her the spoon.
+~ Give she the spoon. :: 在 give 后面，she 要换成 her。
+[翻译] 请给我们两把叉子。
+= Give us two forks, please.
+= Please give us two forks.
+~ Give we two forks, please. :: 在 give 后面，we 要换成 us。
+~ Give us two fork, please. :: 两把，fork 要加 s。
+[翻译] 哪个杯子？干净的那个。
+= Which cup? The clean one.
+= Which glass? The clean one.
+= Which one? The clean one.
+=== 023 | Which glasses? | Give me some… | 给我几个
+@talk
+上一组说「一个」，这一组说「几个」。
+one 变成 **ones**：`Which glasses? — The clean ones.`
+a 变成 **some**（一些）：`Give me some cups.`
+
+指出在哪里，直接跟在后面：
+`The ones on the shelf.`（架子上的那些）
+on 是「在……上面」，东西挨着。
+@words
+on | /ɒn/ | 在……上面
+shelf | /ʃelf/ | 架子
+desk | /desk/ | 书桌
+table | /ˈteɪbl/ | 桌子
+plate | /pleɪt/ | 盘子
+cupboard | /ˈkʌbəd/ | 橱柜
+television | /ˈtelɪvɪʒn/ | 电视机
+floor | /flɔː/ | 地板
+bed | /bed/ | 床
+magazine | /ˌmæɡəˈziːn/ | 杂志
+newspaper | /ˈnjuːzpeɪpə/ | 报纸
+@qs
+[填空] Give me ___ glasses, please.（一些）
+= some
+[填空] Which plates? — The ___ on the table.（那些，代替 plates）
+= ones
+~ one :: 盘子不止一个，one 要加 s。
+[填空] The magazines are ___ the desk.（在……上）
+= on
+[填空] The cups are in the ___.（橱柜）
+= cupboard
+[改写] Give me a newspaper. → 把「一份」换成「几份」
+= Give me some newspapers.
+~ Give me some newspaper. :: 几份，newspaper 要加 s。
+[改写] The clean one. → 不止一个时怎么说
+= The clean ones.
+[翻译] 请给我一些盘子。
+= Give me some plates, please.
+= Please give me some plates.
+[翻译] 哪些书？床上的那些。
+= Which books? The ones on the bed.
+= Which ones? The ones on the bed.
+=== 025 | Mrs. Smith's kitchen | Where is it? | 有一个……
+@talk
+说「某处有一个东西」，用 **There is a…**，地点放最后：
+`There is a table in the kitchen.`
+第一次提到用 a，再提到就用 the：
+`There is a cup on the table. The cup is clean.`
+
+位置的说法：
+`in` 在……里面　`on` 在……上面
+`on the left` 左边　`on the right` 右边　`in the middle of the room` 房间中间
+@words
+kitchen | /ˈkɪtʃɪn/ | 厨房
+refrigerator | /rɪˈfrɪdʒəreɪtə/ | 冰箱
+electric | /ɪˈlektrɪk/ | 用电的
+cooker | /ˈkʊkə/ | 炉灶
+left | /left/ | 左边
+right | /raɪt/ | 右边
+middle | /ˈmɪdl/ | 中间
+room | /ruːm/ | 房间
+where | /weə/ | 在哪里
+in | /ɪn/ | 在……里面
+@qs
+[填空] There ___ a cooker in the kitchen.
+= is
+[填空] There is ___ electric cooker on the left.（一个）
+= an
+~ a :: electric 读音是元音开头，前面用 an。
+[填空] There is a glass on the table. ___ glass is empty.（再次提到）
+= The
+~ A :: 前一句已经说过这个杯子了，再提到要用 the。
+[填空] The table is in the ___ of the room.（中间）
+= middle
+[填空] The refrigerator is ___ the right.（固定搭配）
+= on
+[改写] The knife is in the box. → 用 Where 提问
+= Where is the knife?
+[翻译] 桌子上有一个瓶子。
+= There is a bottle on the table.
+~ On the table has a bottle. :: 英语说「某处有」不用 has，用 There is 开头。
+~ The table has a bottle. :: 说「某处有」用 There is 开头。
+~ Table has a bottle. :: 说「某处有」用 There is 开头。
+[翻译] 厨房在哪里？在左边。
+= Where is the kitchen? It is on the left.
+= Where is the kitchen? On the left.

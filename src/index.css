@@ -1,0 +1,169 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    /* 幼圆是 Windows 系统字体；其他设备回退到微软雅黑/系统默认 */
+    --font-sans: 'YouYuan', '幼圆', 'Geist Variable', 'Microsoft YaHei', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    /* 白底＋深浅蓝主题（2026-09-19 Rosie 定稿，替换掉只用了一天的「只此青绿」）：
+       近白页面底 + 白色面板 + **浅一档的蓝做主色**——她看了设计稿后点名「主色比图中浅一点」，
+       所以 primary 用 ~oklch 0.66（约 #5b9be2）而不是稿子里 #185FA5 那档深蓝，别调深回去。
+       ⚠️ --radius 保持 0.8rem（圆钝钝），这一个变量管全部 shadcn 组件的圆角。 */
+    --background: oklch(0.977 0.007 252);
+    --foreground: oklch(0.30 0.045 258);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.30 0.045 258);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.30 0.045 258);
+    --primary: oklch(0.66 0.125 252);
+    --primary-foreground: oklch(0.99 0.003 252);
+    --secondary: oklch(0.958 0.012 250);
+    --secondary-foreground: oklch(0.37 0.05 255);
+    --muted: oklch(0.958 0.012 250);
+    --muted-foreground: oklch(0.53 0.045 255);
+    --accent: oklch(0.935 0.028 250);
+    --accent-foreground: oklch(0.43 0.09 255);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.912 0.018 250);
+    --input: oklch(0.912 0.018 250);
+    --ring: oklch(0.66 0.125 252);
+    --chart-1: oklch(0.66 0.125 252);
+    --chart-2: oklch(0.78 0.09 245);
+    --chart-3: oklch(0.55 0.12 258);
+    --chart-4: oklch(0.86 0.055 240);
+    --chart-5: oklch(0.45 0.10 255);
+    --radius: 0.8rem;
+    --sidebar: oklch(0.988 0.005 250);
+    --sidebar-foreground: oklch(0.36 0.04 255);
+    --sidebar-primary: oklch(0.66 0.125 252);
+    --sidebar-primary-foreground: oklch(0.99 0.003 252);
+    --sidebar-accent: oklch(0.935 0.028 250);
+    --sidebar-accent-foreground: oklch(0.42 0.09 255);
+    --sidebar-border: oklch(0.912 0.018 250);
+    --sidebar-ring: oklch(0.66 0.125 252);
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.65 0.18 259.8);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.269 0.01 260);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0.01 260);
+    --muted-foreground: oklch(0.708 0.01 260);
+    --accent: oklch(0.3 0.05 260);
+    --accent-foreground: oklch(0.9 0.05 255);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.65 0.18 259.8);
+    --chart-1: oklch(0.65 0.18 259.8);
+    --chart-2: oklch(0.75 0.12 250);
+    --chart-3: oklch(0.6 0.15 270);
+    --chart-4: oklch(0.82 0.08 240);
+    --chart-5: oklch(0.5 0.16 265);
+    --sidebar: oklch(0.205 0.01 260);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.65 0.18 259.8);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.3 0.05 260);
+    --sidebar-accent-foreground: oklch(0.9 0.05 255);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.65 0.18 259.8);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+  /* Rosie 要「幼圆加粗」、不要黑体：粗体保持 --font-sans（幼圆优先），
+     让浏览器合成加粗；英文字形按字体栈逐字回退到 Geist。 */
+  strong, b, .font-semibold, .font-bold {
+    font-family: var(--font-sans);
+    }
+}
+/* ═══════════ 触屏适配（2026-10-27 加，为 iPad / 手机上线） ═══════════
+   全部包在「没有 hover」或「指针很粗」的条件里，**电脑端一个像素都不变**。
+   ⚠️ 刻意不放进 @layer：不分层的样式在 CSS 层叠里压得过 Tailwind 的 utilities 层，
+   否则 .invisible / .text-sm 这些工具类会把下面这些规则盖掉。 */
+
+@media (hover: none) {
+  /* ⚠️⚠️ 触屏没有 hover，所以「鼠标移上去才出现」的控件在手机上**永远点不到**。
+     全站这类有 12 处，清一色是删除键——点不到就等于手机上删不掉东西。
+     这里只翻转那几个本来就打算在 hover 时现身的 Tailwind 类，
+     不去动别的 .invisible（那些是真要藏起来的）。 */
+  .group-hover\:visible { visibility: visible; }
+  .group-hover\:opacity-100 { opacity: 1; }
+}
+
+@media (pointer: coarse) {
+  /* ⚠️ iOS Safari 聚焦「字号小于 16px 的输入框」时会**自动放大整页**，而且不会自己缩回去，
+     之后整页就是歪的。把触屏上的输入字号兜到 16px 就不会触发这个行为。
+     （<Input> 本身是 text-base，但带 md:text-sm——iPad 上正好踩中。） */
+  input, textarea, select { font-size: max(16px, 1em); }
+
+  /* 点下去不要闪一块灰 */
+  button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+}
+
+/* 手指点击不必等 300ms 的「是不是双击」判定；顺带关掉双击缩放，
+   否则日程周历的 onDoubleClick 会被 Safari 抢去当缩放手势。 */
+button, a, [role="button"], input, textarea, select, label {
+  touch-action: manipulation;
+}

@@ -1,0 +1,837 @@
+=== 001 | 一、让程序说话 | 第一行代码
+@lesson
+`print` 是让程序在屏幕上显示东西。要显示的文字放在括号里，两边加英文引号。
+```
+print("早上好")
+```
+一条 `print` 显示一行，写两条就显示两行。
+@task
+让程序显示两行：
+```
+我开始学写代码了
+今天是第一天
+```
+@starter
+print("我开始学写代码了")
+@hints
+照着第一行再写一行，只改引号里的字。
+@solution
+print("我开始学写代码了")
+print("今天是第一天")
+@tests
+{"name":"显示正确的两行","out":"我开始学写代码了\n今天是第一天"}
+=== 002 | 一、让程序说话 | 给数据起个名字
+@lesson
+用等号给一个数据起名字，之后写名字就等于写那个数据。这个名字叫**变量**。
+```
+city = "上海"
+print(city)
+```
+`print(city)` 不加引号，显示的是名字里装的内容。加了引号，显示的就是 city 这四个字母。
+@task
+建两个变量：`name` 装 `"小林"`，`team` 装 `"售后"`。然后把它们各显示一行，先名字后团队。
+@starter
+name = "小林"
+@hints
+照着第一行再建一个 `team`。
+`print(name)` 括号里不用引号。
+@solution
+name = "小林"
+team = "售后"
+print(name)
+print(team)
+@tests
+{"name":"显示正确","out":"小林\n售后"}
+{"name":"用到了 name 和 team 两个变量","call":"[name, team]","expect":"['小林', '售后']"}
+=== 003 | 一、让程序说话 | 让程序算数
+@lesson
+数字不加引号，可以直接算：`+` 加、`-` 减、`*` 乘、`/` 除。
+```
+price = 12
+count = 3
+print(price * count)
+```
+会显示 36。加了引号的 `"12"` 是文字，不能拿来算数。
+@task
+一箱牛奶 24 盒，买了 3 箱，喝掉 10 盒。用变量 `box`、`count`、`used` 装这三个数，再显示还剩多少盒。
+@starter
+box = 24
+@hints
+还剩的 = 每箱盒数 × 箱数 − 喝掉的。
+@solution
+box = 24
+count = 3
+used = 10
+print(box * count - used)
+@tests
+{"name":"结果是 62","out":"62"}
+{"name":"三个变量的值都对","call":"[box, count, used]","expect":"[24, 3, 10]"}
+=== 004 | 一、让程序说话 | 把变量放进一句话里
+@lesson
+引号前面加一个字母 `f`，句子里就能用花括号放变量，这叫 **f 字符串**。
+```
+name = "小林"
+age = 28
+print(f"{name}今年{age}岁")
+```
+会显示：小林今年28岁。花括号里也可以直接算数，比如 `{age + 1}`。
+@task
+已经有 `item` 和 `count` 两个变量。用一个 f 字符串显示：
+```
+今天处理了18封投诉邮件
+```
+@starter
+item = "投诉邮件"
+count = 18
+@hints
+句子是 `今天处理了{?}封{?}`，把问号换成变量名。
+别忘了引号前面的 `f`。
+@solution
+item = "投诉邮件"
+count = 18
+print(f"今天处理了{count}封{item}")
+@tests
+{"name":"显示正确","out":"今天处理了18封投诉邮件"}
+{"name":"用了 f 字符串","uses":"JoinedStr"}
+=== 005 | 一、让程序说话 | 问一句，等回答
+@lesson
+`input()` 会停下来等人输入，输入的内容可以装进变量。
+```
+city = input("你在哪个城市？")
+print(f"{city}今天天气不错")
+```
+在这个页面里，要输入的内容提前写在代码下面的小框里，一行一个。
+@task
+问对方叫什么，装进 `name`，然后显示 `你好，某某`。比如输入「小林」，显示：
+```
+你好，小林
+```
+逗号用中文的。
+@starter
+name = input("你叫什么？")
+@stdin
+小林
+@hints
+第二行用 f 字符串，把 `{name}` 放进句子里。
+@solution
+name = input("你叫什么？")
+print(f"你好，{name}")
+@tests
+{"name":"输入 小林","stdin":"小林","out":"你好，小林"}
+{"name":"输入 阿青","stdin":"阿青","out":"你好，阿青"}
+=== 006 | 一、让程序说话 | 输入的数字要先转一下
+@lesson
+`input()` 拿到的永远是**文字**，哪怕输入的是 5。要拿来算数，先用 `int()` 转成整数。
+```
+n = int(input("几个人？"))
+print(n * 2)
+```
+不转的话，`"5" * 2` 会得到 `55`，因为它把文字重复了两遍。
+@task
+输入今天收到几封邮件、已经处理了几封（两行），显示还剩几封。比如输入 30 和 12，显示：
+```
+还剩18封
+```
+@starter
+total = int(input("收到几封？"))
+@stdin
+30
+12
+@hints
+再写一行，用同样的办法读第二个数，装进 `done`。
+花括号里可以直接写 `{total - done}`。
+@solution
+total = int(input("收到几封？"))
+done = int(input("处理了几封？"))
+print(f"还剩{total - done}封")
+@tests
+{"name":"30 和 12","stdin":"30\n12","out":"还剩18封"}
+{"name":"7 和 7","stdin":"7\n7","out":"还剩0封"}
+=== 007 | 一、让程序说话 | 小数留两位
+@lesson
+除法 `/` 的结果常常是一长串小数。在 f 字符串里写 `:.2f`，就只留两位。
+```
+x = 10 / 3
+print(x)
+print(f"{x:.2f}")
+```
+第一行显示 3.3333333333333335，第二行显示 3.33。带小数的输入用 `float()` 转，用法和 `int()` 一样。
+@task
+输入总价（可能有小数）和人数，显示每人多少钱，留两位小数。比如 100 和 3：
+```
+每人33.33元
+```
+@starter
+money = float(input("总价？"))
+@stdin
+100
+3
+@hints
+人数用 `int(input(...))` 读。
+`{money / people:.2f}`，算式直接写在冒号前面。
+@solution
+money = float(input("总价？"))
+people = int(input("几个人？"))
+print(f"每人{money / people:.2f}元")
+@tests
+{"name":"100 元 3 个人","stdin":"100\n3","out":"每人33.33元"}
+{"name":"88.5 元 2 个人","stdin":"88.5\n2","out":"每人44.25元"}
+=== 008 | 一、让程序说话 | 文字也有自己的功能
+@lesson
+文字后面加一个点，就能用它自带的功能：
+```
+s = "  Hello  "
+print(s.strip())
+print(s.strip().lower())
+```
+`.strip()` 去掉两头的空格，`.lower()` 全变小写，`.upper()` 全变大写。`len(s)` 数它有几个字。
+@task
+输入一个邮箱地址。去掉两头的空格、全部变成小写，显示出来，再在下一行显示它有几个字符。比如输入 `  Rose@Mail.COM `：
+```
+rose@mail.com
+13
+```
+@starter
+email = input("邮箱？")
+@stdin
+  Rose@Mail.COM 
+@hints
+功能可以连着写：`email.strip().lower()`。
+把整理好的结果重新装进 `email`，再用 `len(email)` 数。
+@solution
+email = input("邮箱？")
+email = email.strip().lower()
+print(email)
+print(len(email))
+@tests
+{"name":"两头有空格、有大写","stdin":"  Rose@Mail.COM ","out":"rose@mail.com\n13"}
+{"name":"本来就干净","stdin":"a@b.cn","out":"a@b.cn\n6"}
+=== 009 | 一、让程序说话 | 整除和余数
+@lesson
+`//` 是整除，只要整数部分；`%` 是余数。
+```
+print(17 // 5)
+print(17 % 5)
+```
+显示 3 和 2：17 里面有 3 个 5，还剩 2。换算时间、分组、判断单双数都靠它俩。
+@task
+输入一个分钟数，换算成几小时几分钟。比如 135：
+```
+2小时15分钟
+```
+@starter
+minutes = int(input("多少分钟？"))
+@stdin
+135
+@hints
+小时是 `minutes // 60`，剩下的分钟是 `minutes % 60`。
+@solution
+minutes = int(input("多少分钟？"))
+print(f"{minutes // 60}小时{minutes % 60}分钟")
+@tests
+{"name":"135 分钟","stdin":"135","out":"2小时15分钟"}
+{"name":"59 分钟","stdin":"59","out":"0小时59分钟"}
+{"name":"120 分钟","stdin":"120","out":"2小时0分钟"}
+=== 010 | 一、让程序说话 | 小结：打一张小票
+@lesson
+这一道没有新东西，把前面九道用到的拼起来：输入、转数字、算数、f 字符串。
+
+写之前先在脑子里过一遍：要读几样东西？要算几个数？要显示几行？
+@task
+依次输入商品名、单价（可能有小数）、数量，显示三行小票。比如输入 咖啡、18.5、2：
+```
+商品：咖啡
+数量：2
+合计：37.00元
+```
+冒号是中文的，合计留两位小数。
+@starter
+@stdin
+咖啡
+18.5
+2
+@hints
+先读三样：名字不用转，单价用 `float`，数量用 `int`。
+合计那行是 `{price * count:.2f}`。
+@solution
+name = input("商品？")
+price = float(input("单价？"))
+count = int(input("数量？"))
+print(f"商品：{name}")
+print(f"数量：{count}")
+print(f"合计：{price * count:.2f}元")
+@tests
+{"name":"两杯咖啡","stdin":"咖啡\n18.5\n2","out":"商品：咖啡\n数量：2\n合计：37.00元"}
+{"name":"一本书","stdin":"书\n59\n1","out":"商品：书\n数量：1\n合计：59.00元"}
+=== 011 | 二、让程序做判断 | 如果……否则……
+@lesson
+`if` 后面写条件，条件成立就做下面缩进的事，否则做 `else` 下面的。
+```
+age = 20
+if age >= 18:
+    print("成年")
+else:
+    print("未成年")
+```
+两个地方最容易漏：行尾的英文冒号，和下一行前面的 4 个空格。
+@task
+输入还没处理的邮件数。大于 20 显示 `要加班`，否则显示 `准时下班`。
+@starter
+n = int(input("还剩几封？"))
+@stdin
+25
+@hints
+条件写 `n > 20`。
+`else` 和 `if` 左对齐，后面也有冒号。
+@solution
+n = int(input("还剩几封？"))
+if n > 20:
+    print("要加班")
+else:
+    print("准时下班")
+@tests
+{"name":"25 封","stdin":"25","out":"要加班"}
+{"name":"正好 20 封","stdin":"20","out":"准时下班"}
+{"name":"3 封","stdin":"3","out":"准时下班"}
+=== 012 | 二、让程序做判断 | 不止两种情况
+@lesson
+中间再加几档，用 `elif`，意思是「上面都不成立的话，再看这个」。
+```
+score = 75
+if score >= 90:
+    print("优")
+elif score >= 60:
+    print("及格")
+else:
+    print("不及格")
+```
+程序从上往下看，**碰到第一个成立的就停**，所以要把最严的条件放最前面。
+@task
+输入响应时间（分钟）。15 以内（含 15）显示 `很快`，60 以内（含 60）显示 `正常`，再长显示 `太慢`。
+@starter
+t = int(input("几分钟？"))
+@stdin
+40
+@hints
+先判断 `t <= 15`，再 `elif t <= 60`，最后 `else`。
+@solution
+t = int(input("几分钟？"))
+if t <= 15:
+    print("很快")
+elif t <= 60:
+    print("正常")
+else:
+    print("太慢")
+@tests
+{"name":"15 分钟","stdin":"15","out":"很快"}
+{"name":"60 分钟","stdin":"60","out":"正常"}
+{"name":"61 分钟","stdin":"61","out":"太慢"}
+=== 013 | 二、让程序做判断 | 两个条件一起看
+@lesson
+`and` 是两个都要成立，`or` 是有一个成立就行。
+```
+hour = 10
+if hour >= 9 and hour < 18:
+    print("上班时间")
+```
+判断相等用**两个**等号 `==`，一个等号是装进变量。
+@task
+输入星期几（1 到 7）和几点（0 到 23）。周一到周五、并且 9 点到 18 点之间（9 点算，18 点不算），显示 `有人值班`，否则显示 `留言`。
+@starter
+day = int(input("星期几？"))
+hour = int(input("几点？"))
+@stdin
+3
+10
+@hints
+一共三个条件：`day <= 5`、`hour >= 9`、`hour < 18`。
+用两个 `and` 把它们连起来。
+@solution
+day = int(input("星期几？"))
+hour = int(input("几点？"))
+if day <= 5 and hour >= 9 and hour < 18:
+    print("有人值班")
+else:
+    print("留言")
+@tests
+{"name":"周三 10 点","stdin":"3\n10","out":"有人值班"}
+{"name":"周三 18 点","stdin":"3\n18","out":"留言"}
+{"name":"周六 10 点","stdin":"6\n10","out":"留言"}
+{"name":"周五 9 点","stdin":"5\n9","out":"有人值班"}
+=== 014 | 二、让程序做判断 | 这句话里有没有某个词
+@lesson
+`in` 用来查一段文字里有没有另一段文字。
+```
+title = "您的发票已开具"
+if "发票" in title:
+    print("转给财务")
+```
+英文会区分大小写，`"spam"` 和 `"Spam"` 不一样，所以常常先 `.lower()` 再查。
+@task
+输入一个邮件标题。里面有 `spam` 这个词（不管大小写）就显示 `垃圾邮件投诉`，没有就显示 `其他`。
+@starter
+title = input("标题？")
+@stdin
+SPAM report from your network
+@hints
+先 `title = title.lower()`，再判断。
+@solution
+title = input("标题？")
+title = title.lower()
+if "spam" in title:
+    print("垃圾邮件投诉")
+else:
+    print("其他")
+@tests
+{"name":"全大写","stdin":"SPAM report from your network","out":"垃圾邮件投诉"}
+{"name":"首字母大写","stdin":"About Spam","out":"垃圾邮件投诉"}
+{"name":"没有这个词","stdin":"Meeting notes","out":"其他"}
+=== 015 | 二、让程序做判断 | 给邮件分个类
+@lesson
+把 `elif` 和 `in` 合起来，就是一个最简单的分类器。
+
+它只会认关键词，换个说法就认不出来，这正是后来要用模型的原因。但关键词分类快、免费、而且你能说清它为什么这么分，所以真实系统里两种常常一起用。
+@task
+输入一个标题（先转小写），按顺序判断：
+有 `phishing` 显示 `钓鱼`；有 `spam` 显示 `垃圾邮件`；有 `ddos` 或者 `attack` 显示 `攻击`；都没有显示 `人工看`。
+@starter
+title = input("标题？").lower()
+@stdin
+DDoS from 1.2.3.4
+@hints
+一个 `if`、两个 `elif`、一个 `else`。
+第三个条件是 `"ddos" in title or "attack" in title`，两边都要写完整。
+@solution
+title = input("标题？").lower()
+if "phishing" in title:
+    print("钓鱼")
+elif "spam" in title:
+    print("垃圾邮件")
+elif "ddos" in title or "attack" in title:
+    print("攻击")
+else:
+    print("人工看")
+@tests
+{"name":"DDoS","stdin":"DDoS from 1.2.3.4","out":"攻击"}
+{"name":"attack","stdin":"Attack detected","out":"攻击"}
+{"name":"钓鱼排在垃圾邮件前面","stdin":"spam and phishing","out":"钓鱼"}
+{"name":"垃圾邮件","stdin":"Spam report","out":"垃圾邮件"}
+{"name":"都没有","stdin":"hello","out":"人工看"}
+=== 016 | 二、让程序做判断 | 什么都没填怎么办
+@lesson
+空的文字写作 `""`。人经常直接按回车，所以拿到输入先看看是不是空的。
+```
+name = input("名字？").strip()
+if name == "":
+    print("名字不能空着")
+```
+先 `.strip()` 很重要，不然只敲了几个空格也会被当成填了。
+@task
+输入客户名。空的（或者只有空格）显示 `没填客户名`，否则显示 `客户：某某`，冒号是中文的。
+@starter
+name = input("客户名？")
+@stdin
+星河科技
+@hints
+先 `name = name.strip()`，再和 `""` 比。
+@solution
+name = input("客户名？")
+name = name.strip()
+if name == "":
+    print("没填客户名")
+else:
+    print(f"客户：{name}")
+@tests
+{"name":"正常填写","stdin":"星河科技","out":"客户：星河科技"}
+{"name":"只有空格","stdin":"   ","out":"没填客户名"}
+{"name":"两头有空格","stdin":" 星河科技 ","out":"客户：星河科技"}
+=== 017 | 二、让程序做判断 | 判断里面再判断
+@lesson
+`if` 里面可以再放一个 `if`，里面那层再往里缩进 4 个空格。
+```
+vip = "是"
+money = 50
+if vip == "是":
+    print("免运费")
+else:
+    if money >= 99:
+        print("免运费")
+    else:
+        print("运费10元")
+```
+缩进就是告诉 Python「这几行归谁管」。
+@task
+输入重量（公斤，可能有小数）和是不是加急（输入 `是` 或 `否`）。
+1 公斤以内（含）运费 10 元，超过 1 公斤 18 元；加急的再加 5 元。显示：
+```
+运费15元
+```
+（这是 0.5 公斤、加急的结果。）
+@starter
+weight = float(input("几公斤？"))
+fast = input("加急吗？")
+@stdin
+0.5
+是
+@hints
+先用一个 `if` 定出 `fee` 是 10 还是 18。
+再用另一个 `if` 判断加急，`fee = fee + 5`。这题两个 `if` 前后排着就行，不用套在一起。
+@solution
+weight = float(input("几公斤？"))
+fast = input("加急吗？")
+if weight <= 1:
+    fee = 10
+else:
+    fee = 18
+if fast == "是":
+    fee = fee + 5
+print(f"运费{fee}元")
+@tests
+{"name":"0.5 公斤加急","stdin":"0.5\n是","out":"运费15元"}
+{"name":"正好 1 公斤","stdin":"1\n否","out":"运费10元"}
+{"name":"3 公斤加急","stdin":"3\n是","out":"运费23元"}
+=== 018 | 二、让程序做判断 | 小结：工单先处理哪个
+@lesson
+没有新东西。先把规则在纸上理一遍，再写代码：哪条最优先，就最先判断。
+@task
+依次输入：影响几个客户（数字）、业务断没断（`是` 或 `否`）。
+业务断了，并且影响 10 个以上客户（含 10）：`P1`。
+业务断了，但不到 10 个：`P2`。
+没断：影响 10 个以上（含 10）是 `P3`，其余 `P4`。
+只显示级别。
+@starter
+@stdin
+12
+是
+@hints
+先读两样东西：`count` 用 `int`，`down` 直接读。
+可以写成四档：`if down == "是" and count >= 10`，然后 `elif down == "是"`，再 `elif count >= 10`，最后 `else`。
+@solution
+count = int(input("几个客户？"))
+down = input("断了吗？")
+if down == "是" and count >= 10:
+    print("P1")
+elif down == "是":
+    print("P2")
+elif count >= 10:
+    print("P3")
+else:
+    print("P4")
+@tests
+{"name":"断了，12 个客户","stdin":"12\n是","out":"P1"}
+{"name":"断了，2 个客户","stdin":"2\n是","out":"P2"}
+{"name":"没断，正好 10 个","stdin":"10\n否","out":"P3"}
+{"name":"没断，1 个","stdin":"1\n否","out":"P4"}
+=== 019 | 三、让程序重复做事 | 重复几遍
+@lesson
+`for` 加 `range` 能让一段代码重复跑。
+```
+for i in range(3):
+    print(i)
+```
+显示 0、1、2 三行。`range(3)` 从 0 数起，数 3 个，**到不了 3**。缩进的那几行每一遍都会执行。
+@task
+用循环显示五行：
+```
+第1封
+第2封
+第3封
+第4封
+第5封
+```
+@starter
+for i in range(5):
+@hints
+`i` 从 0 开始，要显示的数比它多 1，写 `{i + 1}`。
+@solution
+for i in range(5):
+    print(f"第{i + 1}封")
+@tests
+{"name":"五行都对","out":"第1封\n第2封\n第3封\n第4封\n第5封"}
+{"name":"用了 for 循环","uses":"For"}
+=== 020 | 三、让程序重复做事 | 一边循环一边累加
+@lesson
+先准备一个装总数的变量，从 0 开始，每一遍往里加。
+```
+total = 0
+for i in range(4):
+    total = total + i
+print(total)
+```
+显示 6，也就是 0+1+2+3。最后的 `print` 没有缩进，所以等循环全跑完才执行一次。
+@task
+输入一个数 n，算出 1 + 2 + …… + n。比如 5 显示 `15`，100 显示 `5050`。
+@starter
+n = int(input("加到几？"))
+total = 0
+@stdin
+5
+@hints
+`range(n)` 是 0 到 n−1，所以每次加 `i + 1`。
+@solution
+n = int(input("加到几？"))
+total = 0
+for i in range(n):
+    total = total + i + 1
+print(total)
+@tests
+{"name":"加到 5","stdin":"5","out":"15"}
+{"name":"加到 100","stdin":"100","out":"5050"}
+{"name":"用了 for 循环","uses":"For"}
+=== 021 | 三、让程序重复做事 | 从几数到几
+@lesson
+`range` 可以给两个数：从哪开始、到哪之前停。给第三个数就是每次跳几个。
+```
+for i in range(2, 5):
+    print(i)
+```
+显示 2、3、4。`range(0, 10, 2)` 是 0、2、4、6、8。
+@task
+输入开始和结束两个数，把中间的每个数都显示一行，**两头都包括**。比如 3 和 6，显示 3、4、5、6 四行。
+@starter
+start = int(input("从几？"))
+end = int(input("到几？"))
+@stdin
+3
+6
+@hints
+要包括 `end`，就得停在它后面一个：`range(start, end + 1)`。
+@solution
+start = int(input("从几？"))
+end = int(input("到几？"))
+for i in range(start, end + 1):
+    print(i)
+@tests
+{"name":"3 到 6","stdin":"3\n6","out":"3\n4\n5\n6"}
+{"name":"8 到 8","stdin":"8\n8","out":"8"}
+=== 022 | 三、让程序重复做事 | 循环里面做判断
+@lesson
+循环里可以放 `if`，这样每一遍都能挑一下。
+```
+count = 0
+for i in range(1, 11):
+    if i % 2 == 0:
+        count = count + 1
+print(count)
+```
+它在数 1 到 10 有几个双数，显示 5。`i % 2 == 0` 就是「除以 2 没有余数」。
+@task
+输入 n，数一数 1 到 n 里有几个数能被 3 整除，只显示个数。比如 10 显示 `3`（3、6、9）。
+@starter
+n = int(input("到几？"))
+@stdin
+10
+@hints
+准备一个 `count = 0`。
+条件是 `i % 3 == 0`。
+@solution
+n = int(input("到几？"))
+count = 0
+for i in range(1, n + 1):
+    if i % 3 == 0:
+        count = count + 1
+print(count)
+@tests
+{"name":"到 10","stdin":"10","out":"3"}
+{"name":"到 9（9 也算）","stdin":"9","out":"3"}
+{"name":"到 2","stdin":"2","out":"0"}
+=== 023 | 三、让程序重复做事 | 只要还没完，就继续
+@lesson
+不知道要重复几遍的时候，用 `while`：条件成立就一直做。
+```
+n = 3
+while n > 0:
+    print(n)
+    n = n - 1
+```
+显示 3、2、1。最后那行 `n = n - 1` 不能漏，漏了条件永远成立，程序就停不下来。
+@task
+存了 `money` 元，每个月再存 `add` 元，几个月后能到 10000 元？依次输入这两个数，只显示月数。比如 1000 和 3000 显示 `3`。
+@starter
+money = int(input("现在有多少？"))
+add = int(input("每月存多少？"))
+months = 0
+@stdin
+1000
+3000
+@hints
+条件是「还不到 10000」：`while money < 10000:`
+每一遍做两件事：`money` 加上 `add`，`months` 加 1。
+@solution
+money = int(input("现在有多少？"))
+add = int(input("每月存多少？"))
+months = 0
+while money < 10000:
+    money = money + add
+    months = months + 1
+print(months)
+@tests
+{"name":"1000 和 3000","stdin":"1000\n3000","out":"3"}
+{"name":"已经够了","stdin":"12000\n500","out":"0"}
+{"name":"用了 while","uses":"While"}
+=== 024 | 三、让程序重复做事 | 说「结束」就停
+@lesson
+`while True` 是一直做下去，`break` 是马上跳出循环。两个配在一起，适合「一直问，直到对方说停」。
+```
+while True:
+    word = input()
+    if word == "停":
+        break
+    print(word)
+```
+@task
+一直读输入，读到 `结束` 就停，然后显示前面一共读了几条。比如输入 a、b、结束，显示：
+```
+共2条
+```
+@starter
+count = 0
+@stdin
+a
+b
+结束
+@hints
+循环里先 `input()`，马上判断是不是 `结束`，是就 `break`。
+不是的话 `count = count + 1`。显示那行放在循环外面，不缩进。
+@solution
+count = 0
+while True:
+    line = input()
+    if line == "结束":
+        break
+    count = count + 1
+print(f"共{count}条")
+@tests
+{"name":"两条","stdin":"a\nb\n结束","out":"共2条"}
+{"name":"一条都没有","stdin":"结束","out":"共0条"}
+=== 025 | 三、让程序重复做事 | 一个字一个字地看
+@lesson
+`for` 也能直接走过一段文字，每次拿出一个字。
+```
+for ch in "你好":
+    print(ch)
+```
+显示「你」「好」两行。`ch` 只是个名字，叫什么都行。`ch.isdigit()` 可以问它是不是数字。
+@task
+输入一段文字，数一数里面有几个数字字符。比如 `端口8080和443` 显示 `7`。
+@starter
+text = input("文字？")
+@stdin
+端口8080和443
+@hints
+条件写 `if ch.isdigit():`。
+@solution
+text = input("文字？")
+count = 0
+for ch in text:
+    if ch.isdigit():
+        count = count + 1
+print(count)
+@tests
+{"name":"端口8080和443","stdin":"端口8080和443","out":"7"}
+{"name":"没有数字","stdin":"你好","out":"0"}
+=== 026 | 三、让程序重复做事 | 循环里面套循环
+@lesson
+文字乘以数字会重复：`"*" * 3` 是 `***`。用它可以少写一层循环。
+
+真的需要两层时，里面那层会在外面每走一步时**完整跑一遍**：
+```
+for a in range(1, 3):
+    for b in range(1, 3):
+        print(a, b)
+```
+显示 1 1、1 2、2 1、2 2 四行。
+@task
+输入行数 n，显示一个三角形。比如 3：
+```
+*
+**
+***
+```
+@starter
+n = int(input("几行？"))
+@stdin
+3
+@hints
+第几行就有几个星号，用 `"*" * i`，`i` 从 1 到 n。
+@solution
+n = int(input("几行？"))
+for i in range(1, n + 1):
+    print("*" * i)
+@tests
+{"name":"3 行","stdin":"3","out":"*\n**\n***"}
+{"name":"1 行","stdin":"1","out":"*"}
+{"name":"5 行","stdin":"5","out":"*\n**\n***\n****\n*****"}
+=== 027 | 三、让程序重复做事 | 猜数字
+@lesson
+这是很多人写的第一个小游戏，用到的你都学过了：一直循环、读输入、比大小、猜中就 `break`。
+@task
+答案固定是 37。一直读输入的数字：猜大了显示 `大了`，猜小了显示 `小了`，猜中显示 `猜中了，用了3次`（次数按实际的来），然后结束。
+@starter
+answer = 37
+@stdin
+50
+20
+37
+@hints
+`count` 从 0 开始，每猜一次先加 1。
+猜中那一档里，先显示，再 `break`。
+@solution
+answer = 37
+count = 0
+while True:
+    n = int(input("猜一个数："))
+    count = count + 1
+    if n > answer:
+        print("大了")
+    elif n < answer:
+        print("小了")
+    else:
+        print(f"猜中了，用了{count}次")
+        break
+@tests
+{"name":"猜三次","stdin":"50\n20\n37","out":"大了\n小了\n猜中了，用了3次"}
+{"name":"一次就中","stdin":"37","out":"猜中了，用了1次"}
+=== 028 | 三、让程序重复做事 | 小结：记一天的账
+@lesson
+没有新东西。写之前先想好：哪些变量放在循环外面准备好，哪些事每一遍都要做，哪些事最后只做一次。
+@task
+一直读金额（整数），读到 `0` 就停。然后显示花了几笔、一共多少、最大的一笔。比如输入 30、12、58、0：
+```
+3笔
+共100元
+最大一笔58元
+```
+如果一笔都没有，只显示 `今天没花钱`。
+@starter
+@stdin
+30
+12
+58
+0
+@hints
+循环外准备三个变量：`count`、`total`、`biggest`，都从 0 开始。
+每读一笔，如果比 `biggest` 大，就把 `biggest` 换成它。
+循环结束后先判断 `count == 0`。
+@solution
+count = 0
+total = 0
+biggest = 0
+while True:
+    n = int(input("花了多少？"))
+    if n == 0:
+        break
+    count = count + 1
+    total = total + n
+    if n > biggest:
+        biggest = n
+if count == 0:
+    print("今天没花钱")
+else:
+    print(f"{count}笔")
+    print(f"共{total}元")
+    print(f"最大一笔{biggest}元")
+@tests
+{"name":"三笔","stdin":"30\n12\n58\n0","out":"3笔\n共100元\n最大一笔58元"}
+{"name":"最大的在最前面","stdin":"90\n5\n0","out":"2笔\n共95元\n最大一笔90元"}
+{"name":"一笔都没有","stdin":"0","out":"今天没花钱"}
