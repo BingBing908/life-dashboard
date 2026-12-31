@@ -127,7 +127,7 @@ print(f"最多{max(nums)}封")
 print(f"平均{sum(nums) / len(nums):.1f}封")
 @tests
 {"name":"三天","stdin":"3\n10\n20\n15","out":"共45封\n最多20封\n平均15.0封"}
-{"name":"两天，除不尽","stdin":"3\n1\n1\n2","out":"共4封\n最多2封\n平均1.3封"}
+{"name":"三天，除不尽","stdin":"3\n1\n1\n2","out":"共4封\n最多2封\n平均1.3封"}
 {"name":"只有一天","stdin":"1\n7","out":"共7封\n最多7封\n平均7.0封"}
 === 033 | 四、一排数据 | 只要前几个
 @lesson
@@ -138,7 +138,7 @@ print(nums[:2])
 print(nums[-1])
 ```
 `nums[:2]` 是前 2 项 `[5, 6]`。`nums[-1]` 是最后一项 8，从后面数用负数。
-要的比有的多也不会报错，有几个给几个。
+切一段的时候，要的比有的多也不会报错，有几个给几个：`nums[:9]` 还是那 4 项。只拿一项就不行，编号超出去会报错：`nums[9]`。
 @task
 列表里是几个客户这个月的流量。读一个数字 n，把流量从大到小排，显示前 n 名，每行一个。
 @starter
@@ -335,7 +335,7 @@ for name, n in stock.items():
 ```
 `for` 后面有两个名字，第一个接键，第二个接值。
 @task
-字典里是每个人今天处理了几封。每人显示一行 `小林：12封`，最后一行显示总数 `合计：37封`。
+字典里是每个人今天处理了几封。每人显示一行 `小林：12封`，最后一行显示总数 `合计：37封`。要用 `.items()` 把字典走一遍。
 @starter
 done = {"小林": 12, "阿青": 18, "老周": 7}
 @hints
@@ -563,6 +563,8 @@ if is_big(250):
 `n >= 100` 本身就会算出 True 或 False，不用再写 if。
 
 函数碰到 `return` 马上结束，后面的不再执行。所以可以先把不行的情况挡掉。
+
+第 14 道的 `in` 是问「有没有」，前面加 `not` 就反过来，问「是不是没有」：`"@" not in text` 的意思是 text 里没有 `@`。
 @task
 做一个函数 `valid_email(text)`，简单检查像不像邮箱：
 有空格，不行；没有 `@`，不行；`@` 在最前面，不行；其余都行。交回 True 或 False。
@@ -659,6 +661,7 @@ def summary(titles):
 print(summary(["Spam report", "DDoS now", "spam again"]))
 @tests
 {"name":"钓鱼排在最前","call":"classify('SPAM and Phishing')","expect":"'钓鱼'"}
+{"name":"同时有 ddos 和 spam","call":"classify('spam, then DDoS')","expect":"'攻击'"}
 {"name":"认不出来的","call":"classify('hello')","expect":"'人工看'"}
 {"name":"数一批","call":"summary(['Spam report', 'DDoS now', 'spam again'])","expect":"{'垃圾邮件': 2, '攻击': 1}"}
 {"name":"一封都没有","call":"summary([])","expect":"{}"}
@@ -709,6 +712,7 @@ with open("mails.txt", encoding="utf-8") as f:
 ```
 `with` 那一段结束，文件会自动关好。`encoding="utf-8"` 是为了中文不乱码。
 每一行末尾带着换行，用 `strip()` 去掉。
+循环里写 `continue`，意思是「这一遍剩下的不做了，直接看下一行」。想跳过某些行的时候用它。
 @task
 读 `mails.txt`，跳过空行，给每一行编号显示，写成 `1. 网络断了`。最后一行显示 `共3封`。
 @starter
@@ -719,7 +723,7 @@ with open("mails.txt", encoding="utf-8") as f:
 
 账单不对
 @hints
-循环外准备 `n = 0`。每行先 `text = line.strip()`，如果 `text == ""` 就 `continue` 跳过这一行。
+循环外准备 `n = 0`。每行先 `text = line.strip()`，是空行（`text == ""`）就用讲解里的 `continue` 跳过。
 不是空行就 `n = n + 1`，再显示。
 @solution
 n = 0
@@ -822,6 +826,7 @@ print(data["days"] + 1)
 
 print(json.dumps({"ok": True, "city": "上海"}, ensure_ascii=False))
 ```
+单引号 `'…'` 和双引号 `"…"` 作用一样，都是括住一段文字。这段 JSON 文字里面本身有双引号，所以外面改用单引号，里外才不会搅在一起。
 `loads` 把文字变成字典，`dumps` 把字典变成文字。
 `ensure_ascii=False` 是为了中文照原样显示。
 @task
@@ -944,6 +949,7 @@ def build(text):
 print(build("Hello"))
 ```
 注意第二行以后要顶着最左边写，不然空格也会进到文字里。
+结尾的 `"""` 要紧跟在最后一行文字后面；另起一行写的话，文字末尾会多出一个换行。
 @task
 做一个函数 `build_prompt(text, kinds)`，`kinds` 是一个列表。交回三行文字：
 ```
@@ -1071,7 +1077,7 @@ print(classify("服务器被攻击了"))
 {"name":"类别不在名单里","call":"classify('今天天气')","expect":"'人工看'"}
 === 059 | 八、和模型说话 | 没回应就再试一次
 @lesson
-真的模型要联网，有时会等不到回答，报 `TimeoutError`。常见做法是再试几次，还不行就放下：
+真的模型要联网，有时会等不到回答。这里的假模型等不到时报 `TimeoutError`；真的库各有各的名字，到时候看报错信息里冒号前面那个词。常见做法是再试几次，还不行就放下：
 ```
 for i in range(3):
     print(f"第{i + 1}次")
@@ -1125,6 +1131,7 @@ else:
 改了提示词或者换了模型，再跑一遍同一批，就知道是变好还是变差。
 
 没有新语法，把前面学的合起来。
+有一处写法留意一下：f 字符串外面是双引号的时候，花括号里取字典的值习惯改用单引号，写成 `{row['mail']}`。道理和第 53 道一样：里外引号不一样，一眼看得出文字在哪里结束（旧版本的 Python 里外用同一种还会报错）。
 @task
 `cases.csv` 里每行是一封邮件和正确类别。把每封的 `mail` 交给 `ask`，它会直接回类别的名字。
 答错的显示一行：`错：请点链接（应该是钓鱼，模型说其他）`。

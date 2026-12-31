@@ -39,6 +39,7 @@ any | /ˈeni/ | 一些，任何（用在疑问句和否定句）
 ~ Are there some plates in the cupboard? :: 改成疑问句，some 要换成 any。
 [翻译] 墙上有三幅画。
 = There are three pictures on the wall.
+= There are 3 pictures on the wall.
 ~ There is three pictures on the wall. :: 三幅，is 要换成 are。
 ~ There are three pictures in the wall. :: 挂在墙面上，用 on。
 [翻译] 我的裤子在哪里？
@@ -104,7 +105,10 @@ take off | /teɪk ɒf/ | 脱掉
 加 ing 有三种：
 多数直接加：read → reading
 不发音的 e 去掉再加：make → making
-短词末尾要双写：run → running，sit → sitting
+短词的末尾如果是「一个元音字母 + 一个辅音字母」（元音字母就是 a、e、i、o、u），把最后一个字母再写一遍，然后加 ing：
+run → running，sit → sitting，swim → swimming
+中间是两个元音字母的不用双写，直接加：read、eat、cook、wait、sleep。
+末尾是 w、x、y 的也直接加：show → showing，play → playing。
 
 提问：`What is she doing?`
 @words
@@ -125,10 +129,10 @@ drink | /drɪŋk/ | 喝
 = reading
 [填空] The dog is ___ across the grass.（跑，run）
 = running
-~ runing :: run 很短，加 ing 前要多写一个 n。
+~ runing :: run 是一个元音字母加一个辅音字母结尾（u + n），加 ing 前要多写一个 n。
 [填空] He's ___ under the tree.（坐，sit）
 = sitting
-~ siting :: sit 很短，加 ing 前要多写一个 t。
+~ siting :: sit 是一个元音字母加一个辅音字母结尾（i + t），加 ing 前要多写一个 t。
 [填空] ___ is your brother doing?（什么）
 = What
 [改写] She cooks a meal. → 改成「她正在做一顿饭」
@@ -143,6 +147,8 @@ drink | /drɪŋk/ | 喝
 ~ The cat drinking milk. :: 少了 is。正在做＝is + ing。
 [翻译] 你妈妈在哪里？她在花园里。
 = Where is your mother? She is in the garden.
+= Where is your mum? She is in the garden.
+= Where is your mom? She is in the garden.
 === 033 | A fine day | What are they doing? | 他们正在做什么
 @talk
 上一组说一个人，这一组说几个人，只要把 is 换成 **are**：
@@ -196,8 +202,8 @@ wait | /weɪt/ | 等
 `along` 沿着　`across` 横穿过去
 `into` 进到里面　`out of` 从里面出来
 
-between 后面要跟两个东西，用 and 连：
-`The school is between the park and the river.`
+between 后面跟两个东西：用 and 连，或者直接说 two + 复数。
+`The school is between the park and the river.`　`The dog is between two trees.`
 `She's going into the park.`　`He's coming out of the building.`
 @words
 photograph | /ˈfəʊtəɡrɑːf/ | 照片
@@ -211,7 +217,7 @@ water | /ˈwɔːtə/ | 水
 swim | /swɪm/ | 游泳
 building | /ˈbɪldɪŋ/ | 大楼，建筑
 park | /pɑːk/ | 公园
-into | /ˈɪntə/ | 进入
+into | /ˈɪntuː/ | 进入
 beside | /bɪˈsaɪd/ | 在……旁边
 @qs
 [填空] Our village is ___ two hills.（在两者之间）
@@ -224,18 +230,20 @@ beside | /bɪˈsaɪd/ | 在……旁边
 = out
 [填空] The boy is ___ in the river.（游泳，swim）
 = swimming
-~ swiming :: swim 很短，加 ing 前要多写一个 m。
+~ swiming :: swim 是一个元音字母加一个辅音字母结尾（i + m），加 ing 前要多写一个 m。
 [改写] The dog is sitting beside the tree. → 用 Where 提问「狗坐在哪里」
 = Where is the dog sitting?
-[翻译] 这是我们村子的一张照片。（用 of）
-= This is a photograph of our village.
-= This is a photo of our village.
-[翻译] 我和我妻子正沿着河岸走。（主语写成 My wife and I）
-= My wife and I are walking along the bank.
-= My wife and I are walking along the bank of the river.
-= My wife and I are walking along the river bank.
-= My wife and I are walking along the banks of the river.
-~ My wife and I am walking along the bank. :: 两个人，用 are。
+[翻译] 这是我们花园的一张照片。（用 of）
+= This is a photograph of our garden.
+= This is a photo of our garden.
+= This is a picture of our garden.
+[翻译] 我和我哥哥正沿着河岸走。（主语写成 My brother and I）
+= My brother and I are walking along the bank.
+= My brother and I are walking along the bank of the river.
+= My brother and I are walking along the river bank.
+= My brother and I are walking along the riverbank.
+= My brother and I are walking along the banks of the river.
+~ My brother and I am walking along the bank. :: 两个人，用 are。
 === 037 | Making a bookcase | What are you going to do? | 打算做什么
 @talk
 说「打算做、马上要做」，公式是 **am / is / are + going to + 动作词原样**：
@@ -266,6 +274,7 @@ dish | /dɪʃ/ | 盘子，碟子
 ~ doing :: going to 后面用原样，不加 ing。
 [填空] He's working very ___.（努力地）
 = hard
+~ hardly :: hardly 是「几乎不」，「努力地」就是 hard。
 [填空] Pink is my ___ colour.（最喜欢的）
 = favourite
 = favorite
@@ -377,7 +386,7 @@ loaf | /ləʊf/ | （一）条面包
 === 043 | Hurry up! | Are there any…? | 找东西
 @talk
 这一组把 there is / there are 练熟，再加一个 **can**（能、会），后面的动作词用原样：
-`Can you make the tea?`　`I can't find it.`
+`Can you make the coffee?`　`I can't find it.`
 
 选 is 还是 are，看后面的东西能不能数：
 不能数的：`Is there any water?`
@@ -407,10 +416,10 @@ can | /kæn/ | 能，会
 ~ Is :: 杯子可以数，cups 是几个。
 [填空] The kettle's ___.（水正在开，boil）
 = boiling
-[改写] You can make the tea. → 改成一般疑问句
-= Can you make the tea?
-[翻译] 快点！水开了。（第二句用 The kettle is…，正在开）
-= Hurry up! The kettle is boiling.
+[改写] You can find the kettle. → 改成一般疑问句
+= Can you find the kettle?
+[翻译] 快点！牛奶开了。（第二句用 The milk is…，正在开）
+= Hurry up! The milk is boiling.
 [翻译] 我找不到茶壶。它在哪里？
 = I can't find the teapot. Where is it?
 = I cannot find the teapot. Where is it?
@@ -419,6 +428,7 @@ can | /kæn/ | 能，会
 **can** 对谁都一个样，she / he 后面也不加 s，动作词用原样：
 `She can type very well.`
 否定是 **can't**：`He can't lift this box.`
+不缩写的时候连起来写成一个词 **cannot**。分开写成 can not 这里也算对，但平常都写 cannot。
 
 提问把 can 提到最前面，短回答也用 can：
 `Can you swim? — Yes, I can.`　`No, I can't.`
@@ -466,7 +476,7 @@ next door | /ˌnekst ˈdɔː/ | 隔壁
 ~ I can't read the boss letter. :: 「老板的」要加 's。
 === 047 | A cup of coffee | Do you like…? Do you want…? | 喜欢和想要
 @talk
-前面都是 am / is / are，这一组开始用真正的动作词：
+前面用过的动作词，不是直接叫人做事（`Give me…`），就是跟在 must、can 后面，或者是 is + ing（正在做）。这一组开始，动作词直接跟在 I / you 后面：
 `I like coffee.`（一般喜不喜欢）　`I want a cup of coffee.`（现在想要）
 
 提问和否定要请 **do** 帮忙，不能用 are：

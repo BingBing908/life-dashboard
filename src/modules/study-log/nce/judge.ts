@@ -107,11 +107,20 @@ export function judge(q: NceQ, answer: string): Verdict {
    * ——课文自己就这么写，原来却判错。只摊开**她写的这一边**，而且放在最后兜底：
    * 标准答案里真正的所有格（my brother's tie）在前两步就已经对上了，轮不到这里。
    */
-  const loose = got.replace(/\b([a-z]+)'s\b/g, "$1 is");
+  const looseOf = (s: string) => s.replace(/\b([a-z]+)'s\b/g, "$1 is");
+  const loose = looseOf(got);
+  /**
+   * 填空题把整句写出来时，题面自己可能带着名词 's（`The kettle's ___.`），她写成
+   * `The kettle is boiling.` 也该对——所以**由题面拼出来的整句**两边都摊开再比。
+   * 只对拼出来的整句这么做（`q.a` 里原样的答案不摊）：答案本身是所有格（brother's）时，
+   * 不能让 `brother is` 混过去。
+   */
+  const whole = q.t === "填空" ? list.filter((a) => !q.a.includes(a)) : [];
   const hit =
     list.find((a) => norm(a) === raw) ??
     list.find((a) => expand(a) === got) ??
-    (loose !== got ? list.find((a) => expand(a) === loose) : undefined);
+    (loose !== got ? list.find((a) => expand(a) === loose) : undefined) ??
+    whole.find((a) => looseOf(expand(a)) === loose);
   if (hit && ENDS_SHORT.test(raw)) return { ok: false, tip: "Yes 开头的短回答，结尾不能用缩写。" };
   if (hit) return { ok: true, tip: styleTip(answer, hit) };
   if (bad) return { ok: false, tip: bad[1] };

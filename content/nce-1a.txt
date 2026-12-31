@@ -66,9 +66,12 @@ Italian | /ɪˈtæliən/ | 意大利的，意大利人
 = What
 [回答] Are you a teacher? —（是的，我是。）
 = Yes, I am.
+= Yes, I am a teacher.
 [回答] Are you French? —（不，我不是。）
 = No, I am not.
 = No, I'm not.
+= No, I am not French.
+= No, I'm not French.
 [改写] You are a mechanic. → 改成一般疑问句
 = Are you a mechanic?
 [改写] He is a taxi driver. → 改成否定句
@@ -80,6 +83,7 @@ Italian | /ɪˈtæliən/ | 意大利的，意大利人
 ~ What is your job? I am nurse. :: 职业前面要有 a。
 [翻译] 她是意大利人吗？
 = Is she Italian?
+= Is she an Italian?
 ~ Is she Italy? :: Italy 是国家名，说人是哪国人要用 Italian。
 === 009 | How are you today? | Look at… | 问好，和形容词
 @talk
@@ -117,6 +121,8 @@ lazy | /ˈleɪzi/ | 懒的
 = I am very well, thank you.
 = Fine, thanks.
 = Fine, thank you.
+= Very well, thanks.
+= Very well, thank you.
 [改写] That woman is busy. → 改成一般疑问句
 = Is that woman busy?
 [翻译] 看那个男人。他很高。
@@ -153,6 +159,8 @@ tie | /taɪ/ | 领带
 @qs
 [填空] ___ is this umbrella?（谁的）
 = Whose
+~ Who's :: Who's 是 who is，「谁的」是 whose。
+~ Whos :: 「谁的」是 whose，末尾有个 e，中间没有撇号。
 [填空] This is Tom. This is ___ car.（他的）
 = his
 ~ he :: he 是「他」，「他的」是另一个词。
@@ -271,6 +279,7 @@ yellow | /ˈjeləʊ/ | 黄色的
 
 带 man 的词不加 s，把 a 改成 e：
 `man` → `men`　`woman` → `women`　`policeman` → `policemen`
+German（德国人）只是碰巧以 man 结尾，不是 man 合成的词，复数照常加 s：`Germans`。
 「他们的」是 their：`What are their jobs?`
 @words
 employee | /ɪmˈplɔɪiː/ | 雇员
@@ -395,6 +404,8 @@ spoon | /spuːn/ | 勺子
 [翻译] 请给我们两把叉子。
 = Give us two forks, please.
 = Please give us two forks.
+= Give us 2 forks, please.
+= Please give us 2 forks.
 ~ Give we two forks, please. :: 在 give 后面，we 要换成 us。
 ~ Give us two fork, please. :: 两把，fork 要加 s。
 [翻译] 哪个杯子？干净的那个。
