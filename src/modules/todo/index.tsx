@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
 import { useSubPath } from "@/lib/hashRoute";
-import { addDays, todayStr } from "@/lib/dates";
+import { addDays, localDateOf, todayStr } from "@/lib/dates";
 import type { AppModule } from "../types";
 import { HabitPanel } from "../habit-checkin";
 import { getCheckins, listHabits } from "../habit-checkin/data";
@@ -336,7 +336,7 @@ function Page() {
     setTodos((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
 
   const isToday = (t: Todo) => !!t.due_date && t.due_date <= today;
-  const doneDate = (t: Todo) => (t.done_at ? t.done_at.slice(0, 10) : "");
+  const doneDate = (t: Todo) => localDateOf(t.done_at);
   // 学习类过期不顺延（isStaleStudyTodo）+ 老复印件影子不显示（学习行现在直接引用计划数据）
   const pending = todos.filter((t) => !t.done && !isStaleStudyTodo(t, today) && !isStudyShadow(t));
   // 放久了的（isStaleTodo）从「正在进行」里挪出去，收到列表上面那一行；筛选框的数和列表都只算 live
@@ -417,6 +417,10 @@ function Page() {
   }
 
   async function handleClearDone() {
+    const n = todos.filter((t) => t.done).length;
+    if (n === 0) return;
+    // 一下收走全部已完成（含今天刚做完的），页面上没有撤销，所以先问一句
+    if (!window.confirm(`把 ${n} 条已完成的待办从这一页清掉？周复盘里的记录不受影响。`)) return;
     setTodos((ts) => ts.filter((t) => !t.done));
     await clearDone();
   }
@@ -752,7 +756,7 @@ function Page() {
                       key={t.id}
                       todo={t}
                       note={notes[t.id] ?? histNotes[t.id] ?? ""}
-                      dateLabel={t.done_at ? t.done_at.slice(0, 10) : undefined}
+                      dateLabel={localDateOf(t.done_at) || undefined}
                       onClear={() => handleToggle(t)}
                       onDelete={() => handleDelete(t.id)}
                     />

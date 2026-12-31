@@ -32,7 +32,7 @@ import { MyNote, NoteButton } from "./MyNote";
  */
 function renderMistakes(ref: string, answer: string) {
   const { refMatched } = alignSeq(answer, ref);
-  const re = /[一-鿿]|[a-z0-9']+/gi;
+  const re = /[一-鿿]|[a-z0-9'‘’ʼ＇`´]+/gi; // 撇号的几种写法都算词内字符，和 tokensOf 里的 APOS 对齐
   const out: React.ReactNode[] = [];
   let last = 0;
   let k = 0;

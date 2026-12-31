@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_BTN, CARD_TITLE, PAGE, SUBCARD } from "@/lib/ui";
 import { useSubPath } from "@/lib/hashRoute";
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, localDateOf, mondayOf, todayStr } from "@/lib/dates";
 import {
   dayNumOf,
   getPeriodOn,
@@ -270,7 +270,7 @@ export function DashboardShell({ onOpenModule }: Props) {
       // 分母里、还算作已完成——攒了十几条之后每天一睁眼就显示「11/11 今天要做」，
       // 看着像全做完了，实际今天一件没动（2026-07-29 Rosie 截图发现）。
       const todayTodos = todos.filter(
-        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study",
+        (t) => t.due_date && t.due_date <= today && (!t.done || localDateOf(t.done_at) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study",
       );
       const todoDone = todayTodos.filter((t) => t.done).length;
       // 「全部」同待办页「全部」那个框：正在进行的。学习影子和放久了的（isStaleTodo）都不算

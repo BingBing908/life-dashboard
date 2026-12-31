@@ -140,9 +140,14 @@ function Page() {
   }, [reload]);
 
   // 保存/删除/新增后只刷数据、不收面板——她要一口气改完一块里的好几项再点 X
-  const onChanged = useCallback(() => {
-    void reload();
-  }, [reload]);
+  // swap＝历史条目拆行后 id 换了：选中的 id 跟着换，编辑区才会指向新的那一行（见 Editor 的 ItemRow）
+  const onChanged = useCallback(
+    (swap?: [string, string]) => {
+      if (swap) setSelected((s) => (s ? { ...s, ids: s.ids.map((id) => (id === swap[0] ? swap[1] : id)) } : s));
+      void reload();
+    },
+    [reload],
+  );
 
   const selectedItems =
     selected && selected.week === weekStart ? items.filter((i) => selected.ids.includes(i.id)) : null;

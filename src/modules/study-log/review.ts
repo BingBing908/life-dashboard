@@ -1,5 +1,6 @@
 import { addDays, daysBetween, todayStr } from "@/lib/dates";
 import type { Entry } from "./data";
+import { entryDone } from "./entryState";
 
 /**
  * 间隔复习排程（纯函数，无副作用，便于别处复用/测试）。
@@ -234,6 +235,9 @@ export function nextDue(e: Entry): string | null {
 export function isDueToday(e: Entry, today = todayStr()): boolean {
   if (!isReviewable(e)) return false;
   if (reviewDates(e).includes(today)) return false;
+  // recall 卡考的是「看定义说名字」。正文一次没看过就考，必然答错还记一次 fail——先看过再排。
+  // （复习过的照排：早期有些条目没点过「看完」但一直在复习）
+  if (reviewKindOf(e)?.mode === "recall" && !entryDone(e) && reviewDates(e).length === 0) return false;
   const due = nextDue(e);
   return !!due && due <= today;
 }
@@ -422,11 +426,17 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** 今天要复习的，学得早的排前面（也就是逾期最久的先还） */
+/**
+ * 今天要复习的，**到期最久的排前面**；同一天到期的，学得早的在前。
+ * ⚠️ 原来按 `entry_date` 排：积压时刚复习过的老条目第二轮到期，会插到一次都没复习过的
+ * 条目前面（40 条积压，第 3 天又是头 10 条，后 20 条到第 5、6 天才第一次出现）。
+ */
 export function dueEntries(entries: Entry[], today = todayStr()): Entry[] {
   return entries
     .filter((e) => isDueToday(e, today))
-    .sort((a, b) => (a.entry_date ?? "").localeCompare(b.entry_date ?? ""));
+    .map((e) => ({ e, due: nextDue(e) ?? "" }))
+    .sort((a, b) => a.due.localeCompare(b.due) || (a.e.entry_date ?? "").localeCompare(b.e.entry_date ?? ""))
+    .map((x) => x.e);
 }
 
 /**

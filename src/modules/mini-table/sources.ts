@@ -1,7 +1,7 @@
-import { addDays, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, localDateOf, mondayOf, todayStr } from "@/lib/dates";
 import { dayCalories, getMeals, getWeightLog, listDrinks, listSnacks } from "../supplement/data";
 import { isClassStart, listCheckStatus, listDeletedItems, listItems, slotStartOf, type PlanItem } from "../study-plan/data";
-import { listTodos, type Todo } from "../todo/data";
+import { listDoneTodosEver, type Todo } from "../todo/data";
 import { listAllEntries, type Entry } from "../study-log/data";
 import { entryDone } from "../study-log/entryState";
 import { isGraduated, isReviewable, reviewStage } from "../study-log/review";
@@ -74,6 +74,7 @@ interface PlanCtx {
   items: PlanItem[];
   /** 已删掉的条目：只用来把挂在它们身上的完成记录算回去 */
   gone: PlanItem[];
+  /** 做完过的待办，含已经从待办页清掉的 */
   todos: Todo[];
   logs: Entry[];
 }
@@ -82,7 +83,7 @@ async function planCtx(): Promise<PlanCtx> {
   return {
     items: await listItems(),
     gone: await listDeletedItems(),
-    todos: await listTodos(),
+    todos: await listDoneTodosEver(),
     logs: await listAllEntries(),
   };
 }
@@ -127,7 +128,7 @@ async function planDayTitles(ctx: PlanCtx, date: string): Promise<Record<string,
     课程: doneSport(true),
     运动: doneSport(false),
     阅读: done("reading"),
-    工作: ctx.todos.filter((t) => t.done && (t.done_at ?? "").slice(0, 10) === date).map((t) => t.title),
+    工作: [...new Set(ctx.todos.filter((t) => t.done && localDateOf(t.done_at) === date).map((t) => t.title))],
   };
 }
 

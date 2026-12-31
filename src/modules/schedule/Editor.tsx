@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   createItem,
   editItemFrom,
+  isEnded,
   retireOrDeleteItem,
+  spanFrom,
   updateItemSlot,
   withDateExcluded,
   type PlanItem,
@@ -75,8 +77,11 @@ function ItemRow({
   day: number | null;
   /** 周历当前画的那一周的周一：「仅这一天」指的是**她看着的那一周**里的那天，不一定是本周 */
   weekStart: string;
-  onChanged: () => void;
+  /** swap＝这次保存把 [旧 id] 换成了 [新 id]（历史条目拆行）。页面要把选中的 id 跟着换掉，
+   *  否则编辑区还指着旧行：字是新的、对照的是旧的，「保存」一直亮着。 */
+  onChanged: (swap?: [string, string]) => void;
 }) {
+  const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState(item.title);
   const [slot, setSlot] = useState(item.time_slot ?? "");
   const [days, setDays] = useState(item.days);
@@ -91,39 +96,55 @@ function ItemRow({
   const dayMode = day !== null && dayDate !== null && !isOnceItem;
   // 「以后每个周X」需要拆分的前提：条目覆盖多个周几
   const multi = dayMode && daysOf(item).length > 1 && daysOf(item).includes(String(day));
+  /** 这一行已经被后来的安排替换掉了（本周已过的那几列里的旧块）：只有「仅这一天」还改得了它 */
+  const ended = isEnded(item, todayStr());
 
   const save = async () => {
+    // 连按两次 Enter 不能存两遍（原来第二遍会对着已封存的旧行再插一条重复的）
+    if (saving) return;
     // 一行一个事件：第一行落在原条目上，后面每行各成一条新条目（同时段同类型）
     const lines = title.split("\n").map((s) => s.trim()).filter(Boolean);
     if (lines.length === 0) return;
+    if (ended && !(dayMode && once)) return;
     const [first, ...rest] = lines;
+    const today = todayStr();
     const newDays = dayMode ? (once ? `@${dayDate}` : String(day)) : days.trim() || "*";
-    if (dayMode && once) {
-      // 单次修改：原条目这个日期跳过（只影响那一个日期，历史安全），这天的内容单独成 @日期 条目
-      await updateItemSlot(item.id, item.time_slot ?? "", withDateExcluded(item.days, dayDate!));
-      await createItem(
-        { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url },
-        item.sort_order,
-      );
-    } else if (multi) {
-      // 只改这个周几（今天起以后每周都变）：原条目今天起去掉这个周几（历史封存），它单独成条
-      await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, todayStr());
-      await createItem(
-        { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url },
-        item.sort_order,
-      );
-    } else if (first !== item.title || slot !== (item.time_slot ?? "") || days !== item.days) {
-      // 整条编辑＝只改今天及以后（她的铁律：过去的学习痕迹不动）——历史条目自动封存+另起新行
-      await editItemFrom(item, { title: first, time_slot: slot.trim() || null, days: days.trim() || "*" }, todayStr());
+    /** 单次条目只活那一天（原来 valid_from 一律是今天，回头改本周已过的某一天，那格就整个消失了） */
+    const span = dayMode && once ? { valid_from: dayDate, valid_to: dayDate } : spanFrom(item, today);
+    let swap: [string, string] | undefined;
+    setSaving(true);
+    try {
+      if (dayMode && once) {
+        // 单次修改：原条目这个日期跳过（只影响那一个日期，历史安全），这天的内容单独成 @日期 条目
+        await updateItemSlot(item.id, item.time_slot ?? "", withDateExcluded(item.days, dayDate!));
+        await createItem(
+          { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url, detail: item.detail, ...span },
+          item.sort_order,
+        );
+      } else if (multi) {
+        // 只改这个周几（今天起以后每周都变）：原条目今天起去掉这个周几（历史封存），它单独成条
+        const nid = await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, today);
+        if (nid !== item.id) swap = [item.id, nid];
+        await createItem(
+          { track: item.track, days: newDays, time_slot: slot.trim() || null, title: first, url: item.url, detail: item.detail, ...span },
+          item.sort_order,
+        );
+      } else if (first !== item.title || slot !== (item.time_slot ?? "") || days !== item.days) {
+        // 整条编辑＝只改今天及以后（她的铁律：过去的学习痕迹不动）——历史条目自动封存+另起新行
+        const nid = await editItemFrom(item, { title: first, time_slot: slot.trim() || null, days: days.trim() || "*" }, today);
+        if (nid !== item.id) swap = [item.id, nid];
+      }
+      for (const ln of rest) {
+        await createItem(
+          { track: item.track, days: dayMode ? newDays : days.trim() || "*", time_slot: slot.trim() || null, title: ln, ...span },
+          item.sort_order,
+        );
+        await syncTodoIfStudy(item.track, ln);
+      }
+    } finally {
+      setSaving(false);
     }
-    for (const ln of rest) {
-      await createItem(
-        { track: item.track, days: dayMode ? newDays : days.trim() || "*", time_slot: slot.trim() || null, title: ln },
-        item.sort_order,
-      );
-      await syncTodoIfStudy(item.track, ln);
-    }
-    onChanged();
+    onChanged(swap);
   };
   const del = async () => {
     if (!confirmDel) {
@@ -133,9 +154,15 @@ function ItemRow({
     if (dayMode && once) {
       // 单次删除＝只是这一天跳过，条目本身和以后的同一周几都不动
       await updateItemSlot(item.id, item.time_slot ?? "", withDateExcluded(item.days, dayDate!));
+    } else if (ended) {
+      // 已经结束的旧行：没有「以后」可删。要去掉某一天的，用「仅这一天」
+      setConfirmDel(false);
+      return;
     } else if (multi) {
       // 只删这个周几＝今天起摘掉（历史封存），其他天不动
-      await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, todayStr());
+      const nid = await editItemFrom(item, { days: daysWithoutWeekday(item, day!) }, todayStr());
+      onChanged(nid !== item.id ? [item.id, nid] : undefined);
+      return;
     } else {
       // 整条删除＝只删今天及以后：历史条目封存（过去照常显示），今天才建的才真删
       await retireOrDeleteItem(item, todayStr());
@@ -226,12 +253,18 @@ function ItemRow({
               className="w-28"
             />
           )}
-          {dirty && (
-            <Button size="sm" disabled={!title.trim()} onClick={save}>
+          {dirty && !(ended && !(dayMode && once)) && (
+            <Button size="sm" disabled={!title.trim() || saving} onClick={save}>
               保存
             </Button>
           )}
         </div>
+        {ended && (
+          <p className="text-xs text-muted-foreground">
+            这一条已经换成新的安排了，这里是它以前的样子。
+            {dayMode ? "只想改这一天，选「仅这一天」；" : ""}要改以后的，点「下一周」里现在的那一条。
+          </p>
+        )}
       </div>
     </div>
   );
@@ -350,6 +383,8 @@ function BlockAdd({ template, onChanged }: { template: PlanItem; onChanged: () =
           days: template.days.split("!")[0] || "*",
           time_slot: slot.trim() || template.time_slot,
           title: lines[i],
+          // 跟着这一块的生效区间走：加在分档条目的块里，不该活到下一档去
+          ...spanFrom(template, todayStr()),
         },
         base + i,
       );
@@ -411,7 +446,7 @@ export function EditorPanel({
   weekStart: string;
   /** null＝编辑整条（一周同款一起变）；1..7＝只改那一天（拆分模式） */
   day: number | null;
-  onChanged: () => void;
+  onChanged: (swap?: [string, string]) => void;
   onClose: () => void;
 }) {
   if (!selected || selected.length === 0) return null;

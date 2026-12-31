@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { PAGE } from "@/lib/ui";
-import { addDays, formatDateCn, mondayOf, todayStr } from "@/lib/dates";
+import { addDays, formatDateCn, localDateOf, mondayOf, todayStr } from "@/lib/dates";
 import { useSubPath } from "@/lib/hashRoute";
 import { type AppModule } from "../types";
 import {
@@ -24,6 +24,8 @@ import {
   cycleWeekOf,
   dayNumOf,
   editItemFrom,
+  isEnded,
+  spanFrom,
   getCycleStart,
   getPeriodOn,
   listAllItems,
@@ -355,7 +357,7 @@ function Page() {
   function todaysWorkTodos(): Todo[] {
     return todos
       .filter(
-        (t) => t.due_date && t.due_date <= today && (!t.done || (t.done_at ?? "").slice(0, 10) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title)
+        (t) => t.due_date && t.due_date <= today && (!t.done || localDateOf(t.done_at) === today) && !isStaleStudyTodo(t, today) && !isStaleTodo(t, today) && t.source !== "study" && !studyTitles.has(t.title)
           // 今天没有工作块（周末没排加班）⇒ 只认明确排在今天的、或今天做完的；逾期顺延过来的不算（见上面「周末加班」）
           && (hasWorkBlock || !!t.done || t.due_date === today),
       )
@@ -438,7 +440,10 @@ function Page() {
   }
 
   async function toggleWork(t: Todo) {
-    setTodos((ts) => ts.map((x) => (x.id === t.id ? { ...x, done: x.done ? 0 : 1 } : x)));
+    // done_at 要一起填：上面的 todaysWorkTodos 靠它认「今天做完的」，只翻 done 的话这条会当场从列表里消失
+    setTodos((ts) =>
+      ts.map((x) => (x.id === t.id ? { ...x, done: x.done ? 0 : 1, done_at: x.done ? null : new Date().toISOString() } : x)),
+    );
     await toggleTodo(t.id, !t.done);
   }
 
@@ -505,10 +510,12 @@ function Page() {
     const lines = text.split("\n").map((s) => s.trim()).filter(Boolean);
     if (lines.length === 0) return;
     const [first, ...rest] = lines;
+    // 已经结束的旧行（「本周」里前几天的格子）：没有「以后」可改，也别从它身上再拆新条目
+    if (isEnded(item, today)) return;
     if (first !== item.title) await editItemFrom(item, { title: first }, today);
     let order = Math.max(0, ...items.map((x) => x.sort_order));
     for (const ln of rest) {
-      await createItem({ track: item.track, days: item.days, time_slot: item.time_slot, title: ln }, ++order);
+      await createItem({ track: item.track, days: item.days, time_slot: item.time_slot, title: ln, ...spanFrom(item, today) }, ++order);
       // 学习行不再复印进待办（2026-09-20 重构）：待办页「今日学习」直接引用 plan_items
     }
     await refreshItems();

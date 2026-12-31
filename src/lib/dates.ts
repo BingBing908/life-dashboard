@@ -10,6 +10,17 @@ export function todayStr(): string {
   return toDateStr(new Date());
 }
 
+/**
+ * ISO 时间戳 → 它在本地是哪一天（解析不了给空串）。
+ * ⚠️ 库里的时间戳是 UTC。直接切前 10 位，东八区 0 点到 8 点之间的事会算到前一天
+ * （2027-01-01 查出来：凌晨做完的待办全记在了昨天）。凡是「这件事是哪天做的」都走这里。
+ */
+export function localDateOf(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "" : toDateStr(new Date(t));
+}
+
 export function addDays(dateStr: string, n: number): string {
   const d = new Date(dateStr + "T00:00:00");
   d.setDate(d.getDate() + n);

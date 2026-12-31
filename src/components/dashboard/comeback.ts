@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { addDays, daysBetween, toDateStr } from "@/lib/dates";
+import { addDays, daysBetween, localDateOf } from "@/lib/dates";
 import type { Board, Entry } from "@/modules/study-log/data";
 import { inUse } from "@/modules/study-log/boards";
 import { listExercises, nextExercise } from "@/modules/study-log/code/exercise";
@@ -45,9 +45,7 @@ function metaOf(e: Entry): Record<string, unknown> {
 
 /** ISO 时间戳 → 本地日期（她在东八区，直接切前 10 位会把早上 8 点前的算到前一天） */
 function localDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? null : toDateStr(new Date(t));
+  return localDateOf(iso) || null;
 }
 
 /** 日日学条目里她留下的日期：哪天看完的、哪几天复习过、哪几天重做过答案集里的题 */

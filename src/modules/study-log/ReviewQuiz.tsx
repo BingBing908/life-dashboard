@@ -56,8 +56,10 @@ export function ReviewQuiz({
    * 有 `MVP`、`Prompt 缓存`、`RICE` 这类英文，她打小写就会被判错——这跟「音标混进答案
    * 导致十个词全判错」是同一类伤害：**答对了却被说错**，比答错本身打击人得多。
    */
+  // 只留字母、汉字、数字再比：连字符、斜杠、全角半角都不该算错
+  // （`Re-rank` 对 `ReRank`、`A/B` 对 `AB`——题面提示自己就写着「Re- 开头」）
   const norm = (s: string) =>
-    s.replace(/[\s，。,.、；;！!？?“”"'‘’（）()·]/g, "").trim().toLowerCase();
+    s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
   /** 把题面里被遮掉的 ____ 填回答案——答错后让她重读一遍完整的定义 */
   const fullPrompt = prompt.replace(/_{2,}/g, answer);

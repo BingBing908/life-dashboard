@@ -30,7 +30,7 @@ function norm(s: string): string {
     .toLowerCase();
 }
 
-/** 把缩写摊开，it's 和 it is 才能算同一句。名字后面的 's 是「……的」，不动 */
+/** 把缩写摊开，it's 和 it is 才能算同一句。名词后面的 's 多半是「……的」，这里不动（见 judge 里的 loose） */
 function expand(s: string): string {
   return norm(s)
     .replace(/\bcan't\b/g, "cannot")
@@ -45,7 +45,10 @@ function expand(s: string): string {
 function accepted(q: NceQ): string[] {
   if (q.t !== "填空") return q.a;
   const line = q.q.replace(/（[^）]*）/g, "").trim();
-  return [...q.a, ...q.a.map((a) => line.replace("___", a))];
+  // 题面有两句时（`This is Tom. ___ is German.`、`What ___ is it? — It's a Volvo.`），
+  // 只写带空的那一句也算对——91 道填空里有 23 道是这样的，原来只认把两句都抄上
+  const part = (line.match(/[^.!?—]*___[^.!?—]*[.!?]?/)?.[0] ?? line).trim();
+  return [...q.a, ...q.a.map((a) => line.replace("___", a)), ...(part !== line ? q.a.map((a) => part.replace("___", a)) : [])];
 }
 
 const ENDS_SHORT = /^yes\b.*\b(i'm|(he|she|it|that)'s|(you|we|they)'re)$/;
@@ -99,7 +102,16 @@ export function judge(q: NceQ, answer: string): Verdict {
   // 先看是不是对的：常见错里难免有和正确答案摊开后一样的，以正确答案为准
   const got = expand(answer);
   const list = accepted(q);
-  const hit = list.find((a) => norm(a) === raw) ?? list.find((a) => expand(a) === got);
+  /**
+   * 名词后面的 's 也可能是 is：`The kettle's boiling.`、`What colour's your case?`
+   * ——课文自己就这么写，原来却判错。只摊开**她写的这一边**，而且放在最后兜底：
+   * 标准答案里真正的所有格（my brother's tie）在前两步就已经对上了，轮不到这里。
+   */
+  const loose = got.replace(/\b([a-z]+)'s\b/g, "$1 is");
+  const hit =
+    list.find((a) => norm(a) === raw) ??
+    list.find((a) => expand(a) === got) ??
+    (loose !== got ? list.find((a) => expand(a) === loose) : undefined);
   if (hit && ENDS_SHORT.test(raw)) return { ok: false, tip: "Yes 开头的短回答，结尾不能用缩写。" };
   if (hit) return { ok: true, tip: styleTip(answer, hit) };
   if (bad) return { ok: false, tip: bad[1] };

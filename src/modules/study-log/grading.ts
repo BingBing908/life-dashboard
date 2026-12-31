@@ -80,9 +80,12 @@ export function splitSents(s: string): string[] {
     .filter(Boolean);
 }
 
+/** 弯撇号等：iPad 的智能标点、中文输入法打出来的 `’` 都当成 `'`，否则 wasn’t 会被切成两个词、整句判错 */
+const APOS = /[‘’ʼ＇`´]/g;
+
 /** 归一成 token 序列：中文按字、英文按词，标点/空白/换行全丢掉 */
 export const tokensOf = (s: string): string[] =>
-  (s || "").toLowerCase().match(/[一-鿿]|[a-z0-9']+/g) ?? [];
+  (s || "").toLowerCase().replace(APOS, "'").match(/[一-鿿]|[a-z0-9']+/g) ?? [];
 
 /** 一句是否默对：token 序列完全一致（中文按字序、英文按词序） */
 export function sentEq(ans: string, ref: string): boolean {

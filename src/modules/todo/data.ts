@@ -1,5 +1,5 @@
 import { getDb, newRecordFields, nowIso } from "@/lib/db";
-import { addDays } from "@/lib/dates";
+import { addDays, localDateOf } from "@/lib/dates";
 
 /** 四象限：iu=重要紧急 in=重要不紧急 nu=紧急不重要 nn=不紧急不重要 */
 export type Quadrant = "iu" | "in" | "nu" | "nn";
@@ -36,6 +36,20 @@ export async function listTodos(): Promise<Todo[]> {
     `SELECT id, title, detail, source, done, done_at, quadrant, due_date, sort_order, created_at, updated_at
      FROM todos WHERE deleted_at IS NULL
      ORDER BY done, CASE WHEN done = 0 THEN sort_order ELSE 0 END, done_at DESC`,
+  );
+}
+
+/**
+ * 做完过的待办，**连清掉的一起**（周表、月表的「工作」行用）。
+ * 「清除已完成」只是把它们从待办页收走，那天干过的活不该跟着从周复盘里消失——
+ * 和时间轴条目的口径一样：做过就是做过（见 mini-table/sources.ts 的 `ctx.gone`）。
+ */
+export async function listDoneTodosEver(): Promise<Todo[]> {
+  const db = await getDb();
+  return db.select<Todo[]>(
+    `SELECT id, title, detail, source, done, done_at, quadrant, due_date, sort_order, created_at, updated_at
+     FROM todos WHERE done = 1 AND done_at IS NOT NULL
+     ORDER BY done_at`,
   );
 }
 
@@ -161,7 +175,7 @@ export async function touchTodo(id: string): Promise<void> {
  */
 export function todosOnDate(todos: Todo[], date: string, today: string): Todo[] {
   return todos.filter((t) => {
-    if (t.done) return (t.done_at ?? "").slice(0, 10) === date;
+    if (t.done) return localDateOf(t.done_at) === date;
     if (date === today) return !!t.due_date && t.due_date <= today;
     return date > today && t.due_date === date;
   });

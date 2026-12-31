@@ -263,18 +263,42 @@ export async function ensureSeedAdditions(): Promise<void> {
 }
 
 
+/** 条目的生效区间已经结束了吗（被后来的安排替换掉的旧行）。这种行「从今天起」怎么改都改不到以后 */
+export function isEnded(item: Pick<PlanItem, "valid_to">, today: string): boolean {
+  return !!item.valid_to && item.valid_to < today;
+}
+
+/**
+ * 从 `item` 拆出去的副本该从哪天生效到哪天：不早于 fromDate、也不早于原条目开始，**结束跟原条目一样**。
+ * ⚠️ 2027-01 起早晚几项分三档（同一标题几行首尾相接），副本不带结束日就会穿过后面几档、和它们重叠。
+ */
+export function spanFrom(
+  item: Pick<PlanItem, "valid_from" | "valid_to">,
+  fromDate: string,
+): { valid_from: string; valid_to: string | null } {
+  if (isEnded(item, fromDate)) return { valid_from: fromDate, valid_to: null };
+  return { valid_from: item.valid_from && item.valid_from > fromDate ? item.valid_from : fromDate, valid_to: item.valid_to };
+}
+
 export async function createItem(
-  fields: Pick<PlanItem, "track" | "days" | "time_slot" | "title"> & { url?: string | null },
+  fields: Pick<PlanItem, "track" | "days" | "time_slot" | "title"> & {
+    url?: string | null;
+    detail?: string | null;
+    /** 不给＝今天起、不设结束。从别的条目拆出来的副本传 `spanFrom(原条目, 今天)` */
+    valid_from?: string | null;
+    valid_to?: string | null;
+  },
   sortOrder: number,
 ): Promise<PlanItem> {
   const db = await getDb();
   const f = newRecordFields();
-  // 新建一律 valid_from=今天：新加的条目不出现在过去的周里（不污染历史，2026-09-20 铁律）
-  const validFrom = todayStr();
+  // 新建默认 valid_from=今天：新加的条目不出现在过去的周里（不污染历史，2026-09-20 铁律）
+  const validFrom = fields.valid_from ?? todayStr();
+  const validTo = fields.valid_to ?? null;
   await db.execute(
-    `INSERT INTO plan_items (id, track, days, time_slot, title, url, sort_order, valid_from, created_at, updated_at, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [f.id, fields.track, fields.days, fields.time_slot, fields.title, fields.url ?? null, sortOrder, validFrom, f.created_at, f.updated_at, f.device_id],
+    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [f.id, fields.track, fields.days, fields.time_slot, fields.title, fields.detail ?? null, fields.url ?? null, sortOrder, validFrom, validTo, f.created_at, f.updated_at, f.device_id],
   );
   return {
     id: f.id,
@@ -282,14 +306,14 @@ export async function createItem(
     days: fields.days,
     time_slot: fields.time_slot,
     title: fields.title,
-    detail: null,
+    detail: fields.detail ?? null,
     url: fields.url ?? null,
     period_action: null,
     period_title: null,
     period_detail: null,
     sort_order: sortOrder,
     valid_from: validFrom,
-    valid_to: null,
+    valid_to: validTo,
   };
 }
 
@@ -297,12 +321,23 @@ export async function createItem(
  *  不然等我后面更新了，前面的学习痕迹也被抹掉了」）：
  *  · 历史条目（fromDate 之前就已生效）⇒ 旧行封存到昨天（valid_to），改后的内容以新行
  *    从今天起生效——过去几周的日程/小表格/打卡记录保持当时的样子（勾挂在旧 id 上）；
- *  · 今天才建的条目 ⇒ 原地改，不留一次性的壳。 */
+ *  · 今天才建的、或还没开始生效的条目 ⇒ 原地改，不留一次性的壳。
+ *
+ * ⚠️ 2027-01-01 补的三条（原来只管 valid_from，三档作息一来就全踩上了）：
+ *  · **新行的结束日跟旧行一样**。原来新行不带 valid_to：改第一档的某一条，它就一直活到
+ *    第二、三档里去，和那两档的同名条目并排出现。
+ *  · **已经结束的旧行不再另起新行**（`isEnded`）。它管的那段日子已经过去，原来对它再改一次
+ *    就会凭空多出一条从今天起的重复行（日程页连按两次保存就是这么来的）。
+ *  · **今天已经打的勾、写的笔记跟着走到新行**（只在没改「哪几天」时）。原来勾留在旧 id 上，
+ *    改一句说明，今天这条就变回没做。
+ *
+ * 返回「从 fromDate 起管这件事的那一行」的 id：没拆行就是原 id，拆了就是新行的。 */
 export async function editItemFrom(
   item: PlanItem,
   changes: Partial<Pick<PlanItem, "title" | "time_slot" | "days" | "detail" | "url">>,
   fromDate: string,
-): Promise<void> {
+): Promise<string> {
+  if (isEnded(item, fromDate)) return item.id;
   const db = await getDb();
   const merged = { ...item, ...changes };
   const historic = !item.valid_from || item.valid_from < fromDate;
@@ -311,7 +346,7 @@ export async function editItemFrom(
       "UPDATE plan_items SET title = $1, time_slot = $2, days = $3, detail = $4, url = $5, updated_at = $6 WHERE id = $7",
       [merged.title, merged.time_slot, merged.days, merged.detail, merged.url, nowIso(), item.id],
     );
-    return;
+    return item.id;
   }
   await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [
     addDays(fromDate, -1),
@@ -320,10 +355,17 @@ export async function editItemFrom(
   ]);
   const f = newRecordFields();
   await db.execute(
-    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, created_at, updated_at, device_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-    [f.id, merged.track, merged.days, merged.time_slot, merged.title, merged.detail, merged.url, item.period_action, item.period_title, item.period_detail, item.sort_order, fromDate, f.created_at, f.updated_at, f.device_id],
+    `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+    [f.id, merged.track, merged.days, merged.time_slot, merged.title, merged.detail, merged.url, item.period_action, item.period_title, item.period_detail, item.sort_order, fromDate, item.valid_to, f.created_at, f.updated_at, f.device_id],
   );
+  if (merged.days === item.days) {
+    const ts = nowIso();
+    for (const table of ["plan_checks", "plan_notes"]) {
+      await db.execute(`UPDATE ${table} SET item_id = $1, updated_at = $2 WHERE item_id = $3 AND date >= $4`, [f.id, ts, item.id, fromDate]);
+    }
+  }
+  return f.id;
 }
 
 /** 删除同样只删「fromDate 起」：历史条目封存（过去照常显示），今天才建的才真软删 */

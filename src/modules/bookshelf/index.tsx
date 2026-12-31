@@ -47,7 +47,8 @@ type BoardCfg = ShelfCfg;
 function metaGet(e: Entry, key: string): string {
   try {
     const m = e.meta ? JSON.parse(e.meta) : {};
-    return typeof m[key] === "string" ? m[key] : "";
+    // 评分存的是数字（Stars 写 `{ rating: 3 }`），只认字符串的话点几颗星都读成 0、永远不亮
+    return typeof m[key] === "string" ? m[key] : typeof m[key] === "number" ? String(m[key]) : "";
   } catch {
     return "";
   }

@@ -85,9 +85,11 @@ export async function getSuppTaken(date: string): Promise<Set<string>> {
   const s = new Set<string>();
   for (const r of rows) {
     if (r.value !== "1") continue;
-    // key = supp:<date>:<slot>:<name>；名字里不含冒号，所以取第 3、4 段即可
+    // key = supp:<date>:<slot>:<name>，按冒号切是 4 段：[supp, 日期, slot, 名字]。
+    // ⚠️ 这里原来判的是 ≥5 段、取第 4、5 段——条件永远不成立，打卡写进去了却从来读不回来
+    //   （2026-07-29 上线起就是这样，2027-01-01 才查出来）。名字万一带冒号，后面几段接回去。
     const parts = r.key.split(":");
-    if (parts.length >= 5) s.add(`${parts[3]}|${parts[4]}`);
+    if (parts.length >= 4) s.add(`${parts[2]}|${parts.slice(3).join(":")}`);
   }
   return s;
 }
