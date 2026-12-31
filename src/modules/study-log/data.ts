@@ -94,12 +94,12 @@ export async function createEntry(e: {
   return row;
 }
 
-type EntryPatch = Partial<
+type EntryColumns = Partial<
   Pick<Entry, "kind" | "entry_date" | "title" | "body" | "meta" | "status">
 >;
 
-export async function updateEntry(id: string, patch: EntryPatch): Promise<void> {
-  const cols = Object.keys(patch) as (keyof EntryPatch)[];
+export async function updateEntry(id: string, patch: EntryColumns): Promise<void> {
+  const cols = Object.keys(patch) as (keyof EntryColumns)[];
   if (cols.length === 0) return;
   const db = await getDb();
   // 时间戳单调递增：内容常由 Claude 用固定/未来时间戳注入，用户的编辑（如默写记录）
