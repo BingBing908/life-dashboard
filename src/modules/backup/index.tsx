@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CARD, CARD_TITLE, PAGE } from "@/lib/ui";
 import { daysBetween, formatDateCn, localDateOf, todayStr } from "@/lib/dates";
-import { offlineState, warmOffline, type OfflineState } from "@/lib/offline";
+import { offlineState, storageKept, warmOffline, type OfflineState } from "@/lib/offline";
 import type { AppModule } from "../types";
 import {
   compare,
@@ -316,6 +316,14 @@ function Page() {
         <RestoreCard unsynced={unsynced} onRecheck={recheck} />
       </div>
       <OfflineCard />
+      {/* 随站分发的开源组件的名称和许可证（public/ 下的静态文件；地址跟着站点的子路径走） */}
+      <p className="text-xs text-muted-foreground">
+        这个站带着一些开源组件，名称和许可证见
+        <a href={`${import.meta.env.BASE_URL}THIRD-PARTY-NOTICES.txt`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+          第三方声明
+        </a>
+        。
+      </p>
     </div>
   );
 }
@@ -323,14 +331,19 @@ function Page() {
 /**
  * 这台设备断网时能不能用（lib/offline.ts）。
  * 文件平时会自己存好，这张卡只负责让她出门前能确认一眼；差了的可以当场补。
+ * 另有一行说浏览器答没答应长期保留这台设备上的数据（storageKept）——那只是浏览器的表态，文案别写成保证。
  */
 function OfflineCard() {
   const [st, setSt] = useState<OfflineState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [durable, setDurable] = useState<Awaited<ReturnType<typeof storageKept>> | null>(null);
   useEffect(() => {
     let alive = true;
     void offlineState().then((s) => {
       if (alive) setSt(s);
+    });
+    void storageKept().then((d) => {
+      if (alive) setDurable(d);
     });
     return () => {
       alive = false;
@@ -372,6 +385,16 @@ function OfflineCard() {
         每台设备各存各的，第一次要在有网的时候打开一次。断网期间记的东西先留在这台设备上；
         要是两台设备都改了同一条，联网后以后改的那次为准。
       </p>
+      {/* 桌面版的数据在本机的文件里，不归浏览器管，不显示这一行 */}
+      {st !== null && st.kind !== "desktop" && durable !== null && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {durable === "yes"
+            ? "浏览器答应了长期保留这台设备上的数据，一般不会自己清掉；手动清浏览器数据、删掉主屏幕图标还是会没。"
+            : durable === "no"
+              ? "浏览器没答应长期保留这台设备上的数据：很久不打开这个站，它可能自己清掉这里的记录和离线文件（Safari 大约是 7 天）。已经同步到云端的不会丢，断网时记的、还没同步上去的会丢。建议隔几天联网打开一次。"
+              : "这个浏览器查不到它会不会自动清理这台设备上的数据。"}
+        </p>
+      )}
     </section>
   );
 }

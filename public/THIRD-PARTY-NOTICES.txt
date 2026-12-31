@@ -1,0 +1,150 @@
+THIRD-PARTY NOTICES
+===================
+
+This site is distributed together with the third-party open-source software
+listed below. Each component remains under its own license; the license name
+and the upstream project (where the full license text and the source code
+can be obtained) are given for each one. Exact versions are pinned in the
+package-lock.json of this site's source repository.
+
+The list was compiled from the site's package.json dependencies, from the
+packages they pull in at run time, and from the files copied into the site
+at build time. Build-only tools (bundler, compiler, type definitions) are not
+shipped with the site and are not listed.
+
+
+1. Shipped as separate, unmodified files
+----------------------------------------
+
+Pyodide
+  License:  Mozilla Public License 2.0 (MPL-2.0)
+  Upstream: https://github.com/pyodide/pyodide
+  Files:    the directory pyodide-<version>/ of this site (pyodide.mjs,
+            pyodide.asm.mjs, pyodide.asm.wasm, python_stdlib.zip,
+            pyodide-lock.json)
+  Source code (MPL-2.0, section 3.2): these files are the official Pyodide
+  distribution, copied without modification from the npm package "pyodide".
+  The version is the one in the directory name. The corresponding source
+  code is the release with the same version number in the upstream
+  repository: https://github.com/pyodide/pyodide/releases
+  The full license text: https://www.mozilla.org/MPL/2.0/
+
+  Pyodide is a build of CPython for WebAssembly and therefore contains:
+
+  CPython (the Python interpreter and its standard library)
+    License:  Python Software Foundation License Version 2 (PSF-2.0)
+    Upstream: https://github.com/python/cpython
+    License text, including the licenses of the software incorporated into
+    CPython (libffi, zlib, expat, libmpdec and others):
+    https://docs.python.org/3/license.html
+
+  Emscripten (compiler toolchain; its runtime support code is part of the
+  compiled output)
+    License:  MIT License, or University of Illinois/NCSA Open Source License
+    Upstream: https://github.com/emscripten-core/emscripten
+
+
+2. Compiled into the site's JavaScript, WebAssembly and CSS files (assets/)
+---------------------------------------------------------------------------
+
+sql.js
+  License:  MIT License
+  Upstream: https://github.com/sql-js/sql.js
+  sql.js is SQLite compiled to WebAssembly with Emscripten. It contains:
+
+  SQLite
+    License:  none required; dedicated to the public domain by its authors
+    Upstream: https://www.sqlite.org/  (https://www.sqlite.org/copyright.html)
+
+  Emscripten runtime support code
+    License:  MIT License, or University of Illinois/NCSA Open Source License
+    Upstream: https://github.com/emscripten-core/emscripten
+
+React  (react, react-dom, scheduler, use-sync-external-store)
+  License:  MIT License
+  Upstream: https://github.com/facebook/react
+
+Base UI  (@base-ui/react, @base-ui/utils)
+  License:  MIT License
+  Upstream: https://github.com/mui/base-ui
+
+Floating UI  (@floating-ui/react-dom, @floating-ui/dom, @floating-ui/core,
+@floating-ui/utils)
+  License:  MIT License
+  Upstream: https://github.com/floating-ui/floating-ui
+
+Reselect  (reselect)
+  License:  MIT License
+  Upstream: https://github.com/reduxjs/reselect
+
+Babel runtime helpers  (@babel/runtime)
+  License:  MIT License
+  Upstream: https://github.com/babel/babel
+
+Supabase JavaScript client  (@supabase/supabase-js, @supabase/auth-js,
+@supabase/functions-js, @supabase/postgrest-js, @supabase/realtime-js,
+@supabase/storage-js)
+  License:  MIT License
+  Upstream: https://github.com/supabase/supabase-js
+
+@supabase/phoenix
+  License:  MIT License
+  Upstream: https://github.com/supabase/phoenix
+
+iceberg-js
+  License:  MIT License
+  Upstream: https://github.com/supabase/iceberg-js
+
+tslib
+  License:  BSD Zero Clause License (0BSD)
+  Upstream: https://github.com/microsoft/tslib
+
+Lucide  (lucide-react)
+  License:  ISC License; icons derived from the Feather project are under
+            the MIT License
+  Upstream: https://github.com/lucide-icons/lucide
+
+class-variance-authority
+  License:  Apache License 2.0
+  Upstream: https://github.com/joe-bell/cva
+  The full license text: https://www.apache.org/licenses/LICENSE-2.0
+
+clsx
+  License:  MIT License
+  Upstream: https://github.com/lukeed/clsx
+
+tailwind-merge
+  License:  MIT License
+  Upstream: https://github.com/dcastil/tailwind-merge
+
+Tailwind CSS  (tailwindcss; the generated style sheet includes its base
+styles)
+  License:  MIT License
+  Upstream: https://github.com/tailwindlabs/tailwindcss
+
+tw-animate-css
+  License:  MIT License
+  Upstream: https://github.com/Wombosvideo/tw-animate-css
+
+shadcn/ui  (the shadcn style sheet, and the interface components in this
+site that were adapted from the shadcn/ui component collection)
+  License:  MIT License
+  Upstream: https://github.com/shadcn-ui/ui
+
+Tauri JavaScript API and plugins  (@tauri-apps/api,
+@tauri-apps/plugin-opener, @tauri-apps/plugin-sql; only used by the desktop
+build, but the code is present in the site's files)
+  License:  MIT License, or Apache License 2.0
+  Upstream: https://github.com/tauri-apps/tauri
+            https://github.com/tauri-apps/plugins-workspace
+
+
+3. Fonts (assets/)
+------------------
+
+Geist  (variable font files, packaged by Fontsource as
+@fontsource-variable/geist)
+  License:  SIL Open Font License, Version 1.1 (OFL-1.1)
+  Upstream: https://github.com/vercel/geist-font
+  Packaging: https://github.com/fontsource/font-files
+  The full license text: https://openfontlicense.org/
