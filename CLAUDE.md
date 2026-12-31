@@ -52,6 +52,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - 业务表都带 `id`(UUID)/`created_at`/`updated_at`/`device_id`/`deleted_at`。
 - **通用件别重写**：`EditableText`、`Collapse`、`DoneToggle`（三态：已完成／未完成＝今天做不了；按钮放行首）、`QuickAdd`、
   `lib/openLink.ts`、`lib/dates.ts`（日期）、study-plan/data 的 `dayNumOf`（周几的唯一实现）、`lib/hashRoute.ts`。
+  ⚠️ **时间戳（`done_at` 这类 ISO 串）要取「哪一天」一律走 `localDateOf`，别 `.slice(0, 10)`**——那是 UTC 的日期，凌晨到早上八点做完的事会记到前一天。
 - **路由**是 hash：`#/<模块id>/<子路径>`。`parseHash` 只取第一段，子路径归模块自己用 `useSubPath(moduleId)` 解析（默认值不占段）。
   带 id 进来但数据还没读完 ⇒ 先渲染「加载中…」；删掉当前打开的那条要 `nav([])`；多级路径回顶层只调最外层那个 setter 一次。
 - **单个文件别再长过 ~600 行**（2026-12-30 把日日学 2622 行、时间轴 1867 行、饮食 1020 行拆开了，文件地图在 `private/模块详情.md` 末尾）。
@@ -71,6 +72,10 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - **铁律 4 · 变更只影响今天及以后**：`plan_items` 有 `valid_from`/`valid_to`。**所有编辑走 `editItemFrom`**
   （旧行封存到昨天 + 新行从今天起），删除走 `retireOrDeleteItem`。⚠️ **修错 ≠ 改计划**：
   「从今天起换做法」⇒ 拆行；「这个格子本来就填错了」⇒ **原地 PATCH 原 id**（打卡一条不丢）。
+  - `editItemFrom` **返回从那天起管这件事的那一行的 id**（拆了行就是新 id）：调用方手里还攥着旧 id 的要跟着换。
+    新行的 `valid_to` 跟旧行一样；已经结束的旧行（`isEnded`）不会再拆出新行。
+  - ⚠️ **从一个条目拆出去的副本（拆周几、一行拆多行、往块里加一条）必须带 `...spanFrom(原条目, 今天)`**，
+    否则副本没有结束日，会穿过后面几档作息、和它们并排出现。「仅这一天」的条目 `valid_from`＝`valid_to`＝那一天。
 - **改表结构四处同步**：`lib.rs` 加迁移 + `schema.ts` 的 `SCHEMA_SQL` + `schema.ts` 的 `BROWSER_MIGRATIONS`
   （**只给已有表补列**；新建表不用进这里）+ `supabase/schema.sql`（她到 SQL Editor 跑）；新表还要进 `sync.ts` 的 `TABLES`。
   ⚠️ **云端 DDL 必须自己 curl 验，别信「她说跑了」**：`PATCH …/<表>?id=eq.__nonexistent__` 带新列，
@@ -110,6 +115,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 - **古诗注入硬要求**：`meta.recite`（纯诗）**必须填**，且 body 小节名必须是 **`【原诗】`**（不是【原文】）。
 - **recall 型复习**（成语/PM概念/FDE技术点/AI术语卡）：body 要有 **`【一句话定义】`** + `meta.recallAnswer` **显式给答案**；
   定义里别出现答案词；答案形式有歧义就在定义末尾注明「答英文/答中文几个字」。
+  **还没看过的 recall 卡不排复习**（`isDueToday`）：没读过正文就被考，等于直接看答案。
 - **「今天复习几条」一律走 `reviewQueue`**（`review.ts`）：每天封顶 `REVIEW_DAILY_CAP=10`，其余顺延。
   ⚠️ 别直接数 `dueEntries().length`（那是欠了多少，不是今天做多少）。积压期间**不显示「晚了 N 天」是故意的**。
 - **复习排程锚点＝上一次实际作答那天**（`REVIEW_GAPS=[1,2,4,8,15]`，`anchorOf`）；**答错记 `fail` ⇒ 级数清零 ⇒ 明天还出现**。
@@ -151,6 +157,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
   - **代码练习** `#/study-log/code[/<id>|/scratch]`（`code/`）：Python 在浏览器 worker 里跑（Pyodide 随站发布）。
   - **新概念** `#/study-log/english[/<id>[/do]]`（`nce/`）：判题只在 `judge.ts`，**宁可放过别误判**；改它或加课之后把全部 `a`／`no` 跑一遍。
     判过还没改的题不重复计错（错两次才给看答案）。**课文原文不进库**（版权）。进单词复习的只有她答错过的词。
+    名词后面的 `'s` 当 `is`、填空只写带空的那一句，都算对——所以答案表里不用再补这两种写法。
   - ⚠️ 代码题和新概念课组**没做的 `entry_date` 是 null**、按 `sort_order` 走，做完才填日期——别给没做的挂日期，否则又变成欠账。
   - **答案集** `#/study-log/answers`：只认 `【批改 · X】` 的字母档和 `【一句话心法】` 整节——**这两节的名字一个字别改**。
   - **遮住重做** `#/study-log/redo/<id>`：每一版存进那道题的 `meta.redo`（`[{on, text, fb?}]`）。**不参与 `entryDone`、不进复习队列**。
@@ -158,6 +165,7 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
   ⚠️ **`seedIfEmpty`／`seedHabitsIfEmpty` 的返回值不能当清单用**（会话级缓存的单例）：播种归它，数据现查。
 - **小表格 `mini-table`**：周复盘中枢，部分行从别的模块**实时算**（`sources.ts`），不复制数据。月视图不落库、没有达成率（没记录的格子是「—」）。
   ⚠️ 「日均热量」只平均三餐都算了热量的天；时间轴周表数完成记录时已删的条目也算（`ctx.gone`）。
+  ⚠️ 周表「工作」行读 `listDoneTodosEver`（**含已经从待办页清掉的**）：换回 `listTodos`，她一点「清除已完成」那一周就空了。
   ⚠️ 给周表加一行自动行＝三处一起加：`autoItems`、`compute`、`daily`+`monthKinds`。「某天哪条线做了什么」只有 `planDayTitles` 一处。
 - **备忘录 `notes`**：**刻意无 title 列**（标题取第一行）、自动存、不进任何统计。
 
@@ -242,6 +250,8 @@ Rosie 的个人工具：模块化仪表盘。工作日在电脑/网页用，周�
 
 - GitHub `BingBing908/life-dashboard`（master，公开仓库）。推 master ⇒ Actions 自动部署到 https://bingbing908.github.io/life-dashboard/。
 - **`try/**` 分支只构建、不部署**（2026-12-30 加）：没把握的改动先推 `try/<名字>`，构建绿了再合进 master，线上不受影响。
+- ⚠️ **2027-01-01 的修复都在本地分支 `fix-0101` 上，线上还没有**（公开仓库等她删掉重建；逐项状态在 `private/审计清单-20270101.md`）。
+  她建好新仓库后推上去的是这个分支的顶端，推成 `master`。
 - **看 CI 不用 token**：`curl https://api.github.com/repos/BingBing908/life-dashboard/commits/<sha>/check-runs`；
   报错在 `annotations_url` 里（公开可读，workflow 里那段 `::error::` 别删）。构建 + 部署约 2–4 分钟，用 `run_in_background` 等。
 - ⚠️ **不是每台机器都有 Node**（没有就跑不了 `npm run build`／`npm run dev`；先 `node -v` 问一下，哪台有写在 `private/personal.md`）。没有 Node 时的验收路径：

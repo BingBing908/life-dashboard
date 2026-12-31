@@ -32,8 +32,14 @@ jobs:
         run: |
           set -o pipefail
           if ! npm run build 2>&1 | tee build.log; then
-            grep -E "error TS|error:|✘" build.log | head -30 | while IFS= read -r line; do
-              echo "::error::$line"
+            # ⚠️ grep 一条都没匹配到时返回非零，在 pipefail 下整段脚本会当场退出、一条 annotation 都不出
+            #    ——所以包一层 `|| true`。tsc 的报错是 `error TS`，vite/rollup 的是 `error during build`、
+            #    大写的 `Error:`、`✗`，都要认（-i 不分大小写）。
+            hits=$( (grep -iE "error TS|error:|error during build|✘|✗" build.log || true) | head -10)
+            # 一条都认不出来（没见过的失败方式）就把日志最后几行发出来，总比只有一个红叉强
+            [ -n "$hits" ] || hits=$(tail -8 build.log)
+            printf '%s\n' "$hits" | while IFS= read -r line; do
+              if [ -n "$line" ]; then echo "::error::$line"; fi
             done
             {
               echo '### ❌ 构建失败'
