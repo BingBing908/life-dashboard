@@ -517,6 +517,15 @@ function Page() {
    * 传套过的进去，改一下时段就把经期文案写成了正式的标题和说明。
    */
   const rawOf = (item: PlanItem): PlanItem => items.find((x) => x.id === item.id) ?? item;
+  /**
+   * 经期开着、这条是「换成别的」的（`swap`）：她看到的、正在改的是经期版，
+   * 所以标题和说明的改动写进 `period_title`／`period_detail`，平时的内容不动（2027-01-02 她定的）。
+   * 时段是两边共用的，照常改。
+   */
+  const forPeriod = (raw: PlanItem, c: { title?: string; detail?: string | null }) =>
+    periodOn && raw.period_action === "swap"
+      ? { ...(c.title !== undefined ? { period_title: c.title } : {}), ...(c.detail !== undefined ? { period_detail: c.detail } : {}) }
+      : c;
 
   /** 编辑后整表现查——editItemFrom 会给历史条目封存+另起新行（id 变了），本地打补丁跟不上 */
   /** ⚠️ 今天的勾和笔记也一起重读：拆行时它们跟到了新 id 上，页面还按旧 id 记着的话，
@@ -532,7 +541,8 @@ function Page() {
   /** 所有编辑走 editItemFrom（2026-09-20 铁律「默认变更只变当天以及以后」）：
    *  历史条目＝旧行封存到昨天+新内容今天另起一行，过去的学习痕迹原样保留 */
   async function handleRename(item: PlanItem, title: string) {
-    await editItemFrom(rawOf(item), { title }, today);
+    const raw = rawOf(item);
+    await editItemFrom(raw, forPeriod(raw, { title }), today);
     await refreshItems();
   }
 
@@ -567,7 +577,7 @@ function Page() {
     if (isEnded(item, today)) return;
     // 「改没改」比的是她看到的那个标题（经期开着时是经期版）；写库用原始条目（见 rawOf）
     const raw = rawOf(item);
-    if (first !== item.title) await editItemFrom(raw, { title: first }, today);
+    if (first !== item.title) await editItemFrom(raw, forPeriod(raw, { title: first }), today);
     let order = Math.max(0, ...items.map((x) => x.sort_order));
     for (const ln of rest) {
       await createItem({ track: raw.track, days: raw.days, time_slot: raw.time_slot, title: ln, ...spanFrom(raw, today) }, ++order);
@@ -578,7 +588,8 @@ function Page() {
 
   // 2026-09-20 起计划卡的详解/时间也可就地改（她按自己的思路学，内容她说了算）——同样只改今天起
   async function handleSetDetail(item: PlanItem, detail: string) {
-    await editItemFrom(rawOf(item), { detail: detail || null }, today);
+    const raw = rawOf(item);
+    await editItemFrom(raw, forPeriod(raw, { detail: detail || null }), today);
     await refreshItems();
   }
   async function handleSetSlot(item: PlanItem, slot: string) {

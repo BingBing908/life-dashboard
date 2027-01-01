@@ -52,14 +52,18 @@ export const DOMAINS: Domain[] = [
   // 2026-09-01 新作息：07:30 先吃早餐、英语 07:55 才开始（三条合并成一条整块）
   // ⚠️ 2027-01 加 timeMax：英语分成了白天（早上网课、白天背单词）和晚上（睡前复习、周六复盘）两段，
   //    不切开的话这个域的时段会显示成「08:15–22:20」。晚上那段在下面的 englishPM。
-  { key: "english", name: "英语", start: 495, time: "8:15", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: true, timeMax: 1080 },
+  // ⚠️ 2027-01-02 再切一刀：网课挪到了午休，上午只剩开工前背单词那一小段。不切的话这个域的时段是
+  //    「09:15–13:05」，把上午的工作和午饭整个套住，「当前」会一上午都停在英语上。中午那段在下面的 englishNoon。
+  { key: "english", name: "英语", start: 555, time: "9:15", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: true, timeMax: 720 },
   /**
    * ⚠️⚠️ **工作域的时段是写死在这里的**（`source:"todo"` 没有 plan_items 可读），
    * 所以**她在日程里改了工作块的时间，这里必须手动跟着改**，否则时间轴会画出一个
    * 跟日程对不上的工作条。2026-10-28 就是这么翻车的：她把下午工作改成 14:00–16:45、
    * 16:50 吃晚餐、17:20 继续工作，而这里还写着 14:05–17:20 ⇒ 工作条直接盖住了晚餐。
    */
-  { key: "work", name: "工作", start: 630, time: "10:30", timeLabel: "10:30–12:00", end: 720, color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "todo", noteRequired: false, weekdaysOnly: true },
+  { key: "work", name: "工作", start: 580, time: "9:40", timeLabel: "09:40–11:40", end: 700, color: "#85B7EB", tint: "#F0F6FD", textc: "#185FA5", source: "todo", noteRequired: false, weekdaysOnly: true },
+  // 中午的英语（午休前半段的网课）。窗口 12:00–18:00，和上午的 english、晚上的 englishPM 首尾相接，三个域不重叠
+  { key: "englishNoon", name: "英语", start: 740, time: "12:20", color: "#5E9AE0", tint: "#EFF6FD", textc: "#0C447C", source: "plan", tracks: ["english"], noteRequired: true, timeMin: 720, timeMax: 1080 },
   // 周末上午的学习（09:45–12:00，周六日）——工作日这一段是上班，域为空自动隐藏
   { key: "studyAM", name: "学习", start: 585, time: "9:45", color: "#2E7CD6", tint: "#E6F1FB", textc: "#042C53", source: "plan", tracks: ["cert", "ai"], noteRequired: true, timeMin: 540, timeMax: 780 },
   // 日日学 13:00–13:55（周一~周五，午休后那一小时）。

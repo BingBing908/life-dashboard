@@ -356,7 +356,7 @@ function queued<T>(fn: () => Promise<T>): Promise<T> {
  * 返回「从 fromDate 起管这件事的那一行」的 id：没拆行就是原 id，拆了就是新行的。 */
 export function editItemFrom(
   item: PlanItem,
-  changes: Partial<Pick<PlanItem, "title" | "time_slot" | "days" | "detail" | "url">>,
+  changes: Partial<Pick<PlanItem, "title" | "time_slot" | "days" | "detail" | "url" | "period_title" | "period_detail">>,
   fromDate: string,
 ): Promise<string> {
   return queued(async () => {
@@ -367,8 +367,8 @@ export function editItemFrom(
     const historic = !cur.valid_from || cur.valid_from < fromDate;
     if (!historic) {
       await db.execute(
-        "UPDATE plan_items SET title = $1, time_slot = $2, days = $3, detail = $4, url = $5, updated_at = $6 WHERE id = $7",
-        [merged.title, merged.time_slot ?? null, merged.days, merged.detail ?? null, merged.url ?? null, nowIso(), cur.id],
+        "UPDATE plan_items SET title = $1, time_slot = $2, days = $3, detail = $4, url = $5, period_title = $6, period_detail = $7, updated_at = $8 WHERE id = $9",
+        [merged.title, merged.time_slot ?? null, merged.days, merged.detail ?? null, merged.url ?? null, merged.period_title ?? null, merged.period_detail ?? null, nowIso(), cur.id],
       );
       return cur.id;
     }
@@ -376,7 +376,7 @@ export function editItemFrom(
     await db.execute(
       `INSERT INTO plan_items (id, track, days, time_slot, title, detail, url, period_action, period_title, period_detail, sort_order, valid_from, valid_to, created_at, updated_at, device_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-      [f.id, merged.track, merged.days, merged.time_slot ?? null, merged.title, merged.detail ?? null, merged.url ?? null, cur.period_action ?? null, cur.period_title ?? null, cur.period_detail ?? null, cur.sort_order, fromDate, cur.valid_to ?? null, f.created_at, f.updated_at, f.device_id],
+      [f.id, merged.track, merged.days, merged.time_slot ?? null, merged.title, merged.detail ?? null, merged.url ?? null, cur.period_action ?? null, merged.period_title ?? null, merged.period_detail ?? null, cur.sort_order, fromDate, cur.valid_to ?? null, f.created_at, f.updated_at, f.device_id],
     );
     await db.execute("UPDATE plan_items SET valid_to = $1, updated_at = $2 WHERE id = $3", [addDays(fromDate, -1), nowIso(), cur.id]);
     const next: PlanItem = { ...merged, id: f.id, valid_from: fromDate, valid_to: cur.valid_to ?? null };
