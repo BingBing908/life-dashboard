@@ -1,5 +1,5 @@
 import { getDb } from "./db";
-import { supabase } from "./supabase";
+import { syncTable } from "./syncTable";
 
 /**
  * 云端同步（档位 A：无登录 / 公开）。
@@ -7,9 +7,13 @@ import { supabase } from "./supabase";
  * 策略：本地 SQLite/sql.js 是工作库；这一层把本地行推上 Supabase、把云端行拉回本地，
  * 用每张表都有的 `updated_at` 做「最后写入胜出」，`deleted_at`（软删除）当普通字段一起同步。
  * 各表独立 try/catch：某表出错（比如还没建好）不影响其它表。
+ *
+ * 这个文件管「什么时候跑、哪张表失败了、哪张表同步过」；**一张表具体怎么比、怎么取、怎么写在 syncTable.ts**。
  */
 
-export type Row = Record<string, unknown>;
+// 备份模块和别处一直从这里引这几样，拆文件之后照旧从这里出
+export { NATURAL, getSyncNotes, upsertLocal } from "./syncTable";
+export type { Row } from "./syncTable";
 
 export const TABLES: { name: string; pk: string }[] = [
   { name: "mini_tables", pk: "id" },
@@ -28,104 +32,6 @@ export const TABLES: { name: string; pk: string }[] = [
   { name: "notes", pk: "id" },
   { name: "app_settings", pk: "key" },
 ];
-
-/** a 是否比 b 新（ISO 字符串直接比较；缺失当最旧） */
-function isNewer(a: unknown, b: unknown): boolean {
-  return String(a ?? "") > String(b ?? "");
-}
-
-/** 写一行进本地库（有就覆盖）。备份恢复也用它，时间戳由调用方负责 */
-export async function upsertLocal(
-  db: Awaited<ReturnType<typeof getDb>>,
-  table: string,
-  pk: string,
-  row: Row,
-): Promise<void> {
-  const cols = Object.keys(row);
-  if (cols.length === 0) return;
-  const placeholders = cols.map((_, i) => `$${i + 1}`).join(", ");
-  const updates = cols
-    .filter((c) => c !== pk)
-    .map((c) => `${c}=excluded.${c}`)
-    .join(", ");
-  const sql =
-    `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${placeholders})` +
-    (updates ? ` ON CONFLICT(${pk}) DO UPDATE SET ${updates}` : ` ON CONFLICT(${pk}) DO NOTHING`);
-  await db.execute(
-    sql,
-    cols.map((c) => row[c] as unknown),
-  );
-}
-
-/** 同步一张表；返回本地是否被云端数据改动过 */
-async function syncTable(
-  db: Awaited<ReturnType<typeof getDb>>,
-  name: string,
-  pk: string,
-): Promise<boolean> {
-  const localRows = await db.select<Row[]>(`SELECT * FROM ${name}`);
-  /**
-   * ⚠️⚠️ **下载失败会连带把上传也堵死**（2026-10-28 查她「标了却没同步上去」时发现）：
-   * 这一行一 `throw`，下面那段 upsert **根本跑不到**。下面专门写过一条
-   * 「上传失败不能阻断下载」，反过来这条一直没人管——而被堵住的那一侧更要命：
-   * 云端的数据丢了还能从别的设备拉回来，**她在这台设备上刚标的东西是独一份**。
-   *
-   * 所以这里多试两次再放弃。这只能救「网络抖一下」，救不了结构性失败
-   * （表没建、缺列、payload 太大必然超时）——那种照旧抛给顶部横幅报警。
-   */
-  let remoteRows: Row[] = [];
-  let pullErr: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { data, error } = await supabase.from(name).select("*");
-    if (!error) {
-      remoteRows = (data ?? []) as Row[];
-      pullErr = null;
-      break;
-    }
-    pullErr = error;
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-  }
-  if (pullErr) throw pullErr;
-
-  const localMap = new Map<string, Row>();
-  for (const r of localRows) localMap.set(String(r[pk]), r);
-  const remoteMap = new Map<string, Row>();
-  for (const r of remoteRows) remoteMap.set(String(r[pk]), r);
-
-  const toRemote: Row[] = [];
-  const toLocal: Row[] = [];
-
-  const keys = new Set<string>([...localMap.keys(), ...remoteMap.keys()]);
-  for (const k of keys) {
-    const local = localMap.get(k);
-    const remote = remoteMap.get(k);
-    if (local && !remote) toRemote.push(local);
-    else if (!local && remote) toLocal.push(remote);
-    else if (local && remote) {
-      if (isNewer(local.updated_at, remote.updated_at)) toRemote.push(local);
-      else if (isNewer(remote.updated_at, local.updated_at)) toLocal.push(remote);
-    }
-  }
-
-  /**
-   * ⚠️⚠️ **上传失败不能阻断下载**（2026-09-22 发现）：原来这里 `throw upErr` 直接退出，
-   * 于是云端 todos 缺 source 列、上传每次 400 的那两天里，**这张表连云端的改动也拉不下来了**
-   * ——她本地看到的是一个彻底冻结的表，而我在云端做的修正（比如软删几条脏待办）永远到不了她眼前。
-   * 所以：上传的错先记下来，**下载照做**，最后再抛出去让顶部横幅报警。
-   */
-  let upErrMsg: string | null = null;
-  if (toRemote.length > 0) {
-    const { error: upErr } = await supabase.from(name).upsert(toRemote, { onConflict: pk });
-    if (upErr) upErrMsg = upErr.message;
-  }
-  for (const row of toLocal) {
-    await upsertLocal(db, name, pk, row);
-  }
-  if (upErrMsg) throw new Error(upErrMsg);
-  return toLocal.length > 0;
-}
-
-
 
 /**
  * 上一轮同步里**上传失败**的表（表名 → 错误消息）。
@@ -158,10 +64,13 @@ export function lastRunSkipped(): boolean {
 }
 
 /**
- * 跑一轮全量双向同步。返回本地是否有变化（有则调用方应刷新视图）。
+ * 跑一轮双向同步。返回本地是否有变化（有则调用方应刷新视图）。
  * 失败（离线等）返回 false，不抛错——保证离线时应用照常用本地数据。
+ *
+ * 平时不用传参数：每张表自己决定这一轮取整张表的清单（全量轮）还是只取最近改过的（增量轮），见 syncTable.ts。
+ * `full: true`＝每张表都做全量轮。给「接下来要拿同步结果做决定」的地方用（备份恢复前）。
  */
-export async function runSync(): Promise<boolean> {
+export async function runSync(opts?: { full?: boolean }): Promise<boolean> {
   // 开发模式默认不与线上云同步（防止本地测试数据污染 Rosie 的生产库）；
   // 要在 dev 里联云，手动 localStorage.setItem('pwt-sync-on','1')。生产永远同步。
   if (!syncEnabled()) return false;
@@ -183,7 +92,7 @@ export async function runSync(): Promise<boolean> {
     let changed = false;
     for (const t of TABLES) {
       try {
-        const c = await syncTable(db, t.name, t.pk);
+        const c = await syncTable(db, t.name, t.pk, opts?.full === true);
         changed = changed || c;
         syncFailures.delete(t.name); // 这轮好了就把旧警报撤掉
         markTableSynced(t.name); // 确认过云端这张表长什么样了 ⇒ 这张表允许播种（见文件末尾注释）

@@ -1,4 +1,5 @@
 import { SUPABASE_URL } from "./supabase";
+import { LAND_ERR } from "./syncTable";
 
 /**
  * 同步失败的自诊断（2026-12-22）。
@@ -22,6 +23,7 @@ export type SyncProblem =
   | "column" // 云端缺字段
   | "table" // 云端没建这张表
   | "denied" // 权限
+  | "local" // 云端有几行存不进这台设备（必填列是空的、两行撞了唯一约束又合并不了）
   | "flaky" // 个别表这次没连上，会自动重试
   | "pending" // 这一轮还没跑完，已经有表没连上——先别下结论
   | "unknown";
@@ -48,7 +50,7 @@ export interface SyncFail {
 /** Supabase 控制台里这个项目的地址（项目名取自 API 域名的第一段） */
 export const SUPABASE_DASHBOARD_URL = `https://supabase.com/dashboard/project/${new URL(SUPABASE_URL).hostname.split(".")[0]}`;
 
-type Cls = "column" | "table" | "denied" | "network" | "other";
+type Cls = "column" | "table" | "denied" | "local" | "network" | "other";
 
 /** 一条报错属于哪一类。⚠️ 先判 column：缺字段的报错里也带 "schema cache"，放后面会被当成缺表 */
 export function classifyMessage(msg: string): Cls {
@@ -56,6 +58,8 @@ export function classifyMessage(msg: string): Cls {
   if (/column/.test(m) && /(could not find|does not exist|pgrst204|42703)/.test(m)) return "column";
   if (/(could not find the table|relation .* does not exist|pgrst205|42p01)/.test(m)) return "table";
   if (/(permission denied|row-level security|jwt|invalid api key|unauthorized|forbidden)/.test(m)) return "denied";
+  // 排在 network 前面：这类报错后面跟着本地库的原话，里面可能碰巧有三位数字
+  if (msg.includes(LAND_ERR)) return "local";
   if (
     m.trim() === "" ||
     /(failed to fetch|networkerror|load failed|fetch failed|network request failed|timed? ?out|gateway|service unavailable|ssl|\b5\d\d\b)/.test(m)
@@ -187,6 +191,16 @@ export function diagnose(
       action: "把这一行和下面的原始报错发给 Claude。",
       dashboard: false,
       raw: rawOf(den[0]),
+    };
+  const loc = by("local");
+  if (loc.length)
+    return {
+      problem: "local",
+      level: "warn",
+      title: `云端有几行存不进这台设备：${loc.map((f) => f.table).join("、")}${more(loc.length)}`,
+      action: "把这一行和下面的原始报错发给 Claude。这几张表其余的行照常同步，这台设备上的改动也照常上传。",
+      dashboard: false,
+      raw: rawOf(loc[0]),
     };
   const other = by("other");
   if (other.length)

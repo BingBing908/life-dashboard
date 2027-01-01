@@ -1,6 +1,6 @@
 import { getDb, getDeviceId, nowIso } from "@/lib/db";
 import { formatDateCn, todayStr } from "@/lib/dates";
-import { TABLES, getSyncFailures, isSyncing, runSync, syncDiagnostics, syncEnabled, upsertLocal, type Row } from "@/lib/sync";
+import { NATURAL, TABLES, getSyncFailures, isSyncing, runSync, syncDiagnostics, syncEnabled, upsertLocal, type Row } from "@/lib/sync";
 
 /**
  * 整站备份和恢复（2026-12-30）。备份＝把本地库 15 张表原样写进一个 JSON 文件（含软删的行）。
@@ -39,13 +39,8 @@ const TABLE_NAME: Record<string, string> = {
   app_settings: "体重、补剂和各种设置",
 };
 
-/** 除主键外还有唯一约束的表：两台设备可能给同一天各建过一行，按 id 找不到时还要按这个找 */
-const NATURAL: Record<string, string[]> = {
-  habit_checkins: ["habit_id", "date"],
-  plan_checks: ["item_id", "date"],
-  plan_notes: ["item_id", "date"],
-  meal_log: ["date", "meal"],
-};
+// 除主键外还有唯一约束的表（`NATURAL`，和同步共用一份，在 lib/syncTable.ts）：
+// 两台设备可能给同一天各建过一行，按 id 找不到时还要按它找
 
 /** 程序自己用的标记，换回旧值没有意义 */
 const SKIP_KEYS = new Set(["plan_seed_version"]);
@@ -68,7 +63,8 @@ export async function settle(): Promise<number> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return TABLES.length;
   await waitIdle();
   if (isSyncing()) return TABLES.length;
-  await runSync();
+  // 全量轮：接下来要拿「同步上了没有」做决定，别只对最近改过的那一小段
+  await runSync({ full: true });
   const bad = new Set(getSyncFailures().map((f) => f.table));
   for (const d of await syncDiagnostics()) if (!d.syncedNow) bad.add(d.table);
   return bad.size;

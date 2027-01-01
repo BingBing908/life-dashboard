@@ -13,6 +13,28 @@ import { createClient } from "@supabase/supabase-js";
 export const SUPABASE_URL = "https://mqzvjrhfvjjuanjkwfsw.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lnEmC16u5sk2ylhzpBx1rg_l3VQQCb0";
 
+/**
+ * 服务器时间 − 本机时间（毫秒）。null＝这次会话还没从响应头里读到过。
+ *
+ * 同步要靠它认「未来的时间戳」（见 syncTable.ts）：本机时钟可能是错的，不能自己当裁判。
+ * 每个响应都带 `Date` 头（接口把它列在允许页面读取的响应头里），顺手记下来，不为这个多发请求。
+ */
+let serverOffsetMs: number | null = null;
+
+const fetchNotingServerTime: typeof fetch = async (input, init) => {
+  // 这里的 fetch 是调用那一刻的全局 fetch，不在模块加载时抓住——验收用的写入沙箱要能换掉它
+  const res = await fetch(input, init);
+  const at = Date.parse(res.headers.get("date") ?? "");
+  if (!Number.isNaN(at)) serverOffsetMs = at - Date.now();
+  return res;
+};
+
+/** 服务器此刻的时间（毫秒）；还没读到过就是 null */
+export function serverNowMs(): number | null {
+  return serverOffsetMs === null ? null : Date.now() + serverOffsetMs;
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: false },
+  global: { fetch: fetchNotingServerTime },
 });
